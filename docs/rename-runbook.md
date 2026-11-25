@@ -80,12 +80,15 @@ ID は秘密ではない（使うには Cloudflare のアカウントの認証�
 3. 衝突するなら、改名のブランチに main を merge して直し、`npm run lint`、`npm run typecheck`、`npm test`、`npm run e2e`、`npm run build` を流し直してから進む。
 4. 改名のブランチが検証済みであることを確かめる。対象は、これから使う commit（改名のブランチの先端。3 で main を merge したなら、その merge のあとの commit）。
    - その commit を作業ツリーに出し（`git switch plan/2026-11-25-rename-zintori` のあと `git log -1 --format=%H` が対象の commit）、作業ツリーに未コミットの変更がない（`git status --short` が何も出さない）状態で、`npm run lint`、`npm run typecheck`、`npm test`、`npm run e2e`、`npm run build` を流す。
-   - GitHub に push 済みの commit なら、その commit の CI の結果を見てもよい（`.github/workflows/` の CI は lint・typecheck・テスト・build と E2E を流す。すべてのジョブが成功していること）。
+   - lint・typecheck・ユニットテスト・build は、GitHub に push 済みの commit なら、その commit の CI の `check` のジョブの成功で代えてよい。
+   - **E2E（`npm run e2e`）は、対象の commit で手元で流して成功を確かめる。** CI の `e2e` のジョブは main への push でだけ流れる（`.github/workflows/ci.yml` の `e2e` の `if: github.event_name == 'push' && github.ref == 'refs/heads/main'`）。改名のブランチの CI が成功していても、E2E は流れていない。
 
 **確かめ方**:
 
 - `git merge-tree` の終了コードが 0 で、出力に `CONFLICT` がない。
-- 4 の対象の commit で、`npm run lint`、`npm run typecheck`、`npm test`、`npm run e2e`、`npm run build` がすべて成功している（どれか 1 つでも失敗、または流していないなら、手順 2 に進まない）。
+- 4 の対象の commit で、`npm run lint`、`npm run typecheck`、`npm test`、`npm run build` が成功している（手元か、その commit の CI の `check` のジョブ）。
+- 4 の対象の commit で、手元で流した `npm run e2e` が成功している。
+- どれか 1 つでも失敗、または流していないなら、手順 2 に進まない。
 
 **戻し方**: 何も変えていない。
 
@@ -171,14 +174,14 @@ Pages のプロジェクトはまだ作らない（手順 6）。
      ```
 
      出力の `uuid` が控えた新しい D1 の `database_id` と同じで、`name` が `zintori-scores`。`name` が `qixxx-scores` なら古い D1 を指している。止まって 5・8 をやり直す。（wrangler 3.114.17 の `d1 info` は、`wrangler.toml` の `database_name` に合う項目の `database_id` で D1 を引く。）**実行前に確認**: 出力の項目の名前（`uuid`、`name`）。名前が違えば、ID と D1 の名前に当たる項目で照らす。
-- 適用の状況は、wrangler が適用済みの移行を記録する表 `d1_migrations`（wrangler 3.114.17 の既定の名前。このリポジトリの `wrangler.toml` は `migrations_table` で名前を変えていない）で見る。
+- 適用の状況は、wrangler が適用済みの移行を記録する表 `d1_migrations`（wrangler 3.114.17 の既定の名前。このリポジトリの `wrangler.toml` は `migrations_table` で名前を変えていない）で見る。**先に `migrations list` を流し、そのあとで `d1_migrations` を見る。** `migrations list` は、`d1_migrations` の表がなければ作ってから未適用の移行を出す（wrangler 3.114.17 の `migrations list` は、一覧を出す前に `CREATE TABLE IF NOT EXISTS` で記録の表を作る。`node_modules/wrangler/wrangler-dist/cli.js` の `initMigrationsTable`）ので、最初の適用の前に止まった（表がまだない）場合でも、2 つ目の `SELECT` が「表がない」で失敗せず、同じ手順で確かめられる。
 
   ```sh
-  npx wrangler d1 execute zintori-scores --remote --command "SELECT id, name FROM d1_migrations ORDER BY id;"
   npx wrangler d1 migrations list zintori-scores --remote
+  npx wrangler d1 execute zintori-scores --remote --command "SELECT id, name FROM d1_migrations ORDER BY id;"
   ```
 
-  1 つ目が適用済みの移行、2 つ目が未適用の移行を出す。`d1_migrations` にない移行の表がすでにある（適用の途中で止まった移行の表の一部がある）ときは、そのまま流さず、どの移行のどこまでが入っているかを `sqlite_master` で確かめてから扱いを決める。
+  1 つ目が未適用の移行、2 つ目が適用済みの移行を出す（最初の適用の前なら、1 つ目に 5 つすべてが出て、2 つ目は 0 行）。`d1_migrations` にない移行の表がすでにある（適用の途中で止まった移行の表の一部がある）ときは、そのまま流さず、どの移行のどこまでが入っているかを `sqlite_master` で確かめてから扱いを決める。
 - 再開は 10 の `npx wrangler d1 migrations apply zintori-scores --remote` を流し直す。`migrations apply` は `d1_migrations` にない移行だけを、番号の順に流す（未適用の分から再開する）。最初から流し直すために表を消すことはしない。
 
 **確かめ方**（[`docs/ranking-runbook.md`](./ranking-runbook.md) §1 にならう）:
@@ -440,6 +443,10 @@ git show origin/main:wrangler.toml
    //         キーは見ない(残す)。1 件でも合わなければ終了コード 1。
    //         --local で一覧が 1,000 件に達したら(wrangler の --local の一覧は 1 回の
    //         取得ぶんまで)、全件を見られないので合格を出さずに終了コード 1。
+   //         合格のときは、照らした 2 つの KV の ID の先頭 8 文字を出す(取り違えに気づくため)。
+   // copy も verify も、古い KV の ID と新しい KV の ID が同じなら、何も読み書きせずに
+   // 終了コード 1 で止まる。ID が正しいか(手順 2 で控えた ID か)までは知りえないので、
+   // 流す前に引数を控えと照らすこと。
    // 読み取った値が作業用ディレクトリの外に残らないよう、wrangler のログ
    // (WRANGLER_LOG_PATH)を <作業用ディレクトリ>/wrangler-logs に向け、wrangler の
    // 出力ファイル(WRANGLER_OUTPUT_FILE_PATH / WRANGLER_OUTPUT_FILE_DIRECTORY)を切る。
@@ -455,6 +462,11 @@ git show origin/main:wrangler.toml
      console.error('usage: node share-copy.mjs copy|verify <old-namespace-id> <new-namespace-id> <work-dir> [extra wrangler args]');
      process.exit(2);
    }
+   if (oldId.trim().toLowerCase() === newId.trim().toLowerCase()) {
+     console.error('stopped: the old and the new namespace ids are the same; nothing was read or written');
+     process.exit(1);
+   }
+   const shortId = (id) => `${id.slice(0, 8)}…`;
    const workDir = resolve(workDirArg);
    const fromCwd = relative(process.cwd(), workDir);
    if (!(fromCwd === '..' || fromCwd.startsWith(`..${sep}`) || isAbsolute(fromCwd))) {
@@ -598,11 +610,15 @@ git show origin/main:wrangler.toml
        console.error(problems.join('\n'));
        process.exit(1);
      }
-     console.log('OK: every live share: key of the old namespace is in the new one with the same value and expiration');
+     console.log(`OK: every live share: key of the old namespace (${shortId(oldId)}) is in the new one (${shortId(newId)}) with the same value and expiration`);
    }
    ```
 
 3. リポジトリの直下で、写してから照らす。キー 1 つごとに wrangler を呼ぶ（新しい KV にない・有効期限が違うキーは古い KV を 1 回、同じ有効期限で入っているキーは両方を 1 回ずつ読む）ので、件数に比例して時間がかかる。
+
+   **流す前に、引数を控えと目で照らす**（`copy` と `verify` のそれぞれで。スクリプトは 2 つの ID が同じなら止まるが、ID が正しいかまでは知りえない）:
+   - 2 つ目の引数（新しい KV の id）が、手順 2 で控えた**新しい** KV の id と一致する。
+   - 1 つ目の引数（古い KV の id）が、0.2 で控えた**古い** KV の id と一致する。
 
    ```sh
    node "$WORK/share-copy.mjs" copy <古い KV の id> <新しい KV の id> "$WORK"
@@ -612,11 +628,12 @@ git show origin/main:wrangler.toml
    途中で止まった（エラーで終わった、手で止めた）ときは、同じ `copy` を流し直す。古い KV には書かず、新しい KV に同じ値・同じ有効期限で入っているキーは書かないので、流し直しても同じキーを壊さない。`$WORK/share-copy.json` は流すたびに作り直す。
 
 4. `copy` が `stopped:` で止まったら、その場で止めて、挙がったキーを確かめる。`stopped:` のときは何も書いていない。
+   - `the old and the new namespace ids are the same`: 2 つの引数に同じ ID を渡している（`verify` でも同じ）。何も読み書きしていない。引数を 3 の照らしからやり直す。
    - `no expiration`: 有効期限のないキー。このリポジトリのコードは `share:` のキーを必ず有効期限つきで書くので、想定外。中身と出どころを確かめてから扱いを決める。
    - `expires in …s`: 書き込みが要る（新しい KV にまだ同じ値・同じ有効期限で入っていない）キーで、残りが短い。期限で消えるのを待ってから、もう一度 `copy` を流す。すでに写っているキーは、残りが短くても挙がらない。
    - `--local` で試したときに `warning: a --local list returned …` と出たら、一覧が 1,000 件で切れている。この `copy` は一部のキーしか見ていない（`verify` は合格を出さない）。
 
-**確かめ方**: `verify` が `OK:` を出し、終了コードが 0。`--local` の一覧が 1,000 件に達したときは、`verify` は `stopped:` を出して終了コード 1 で終わる（合格にしない）。
+**確かめ方**: `verify` が `OK:` を出し、終了コードが 0。`OK:` の行に出る 2 つの ID の先頭 8 文字（括弧の中。先が古い KV、後が新しい KV）が、控えた古い KV の id と新しい KV の id の先頭とそれぞれ一致する。`--local` の一覧が 1,000 件に達したときは、`verify` は `stopped:` を出して終了コード 1 で終わる（合格にしない）。
 
 **戻し方**: 新しい KV に書いただけで、古い KV は変わらない。
 
@@ -684,10 +701,10 @@ curl -sI "https://qixxx.orukubami.sh/"
 
 **やること**:
 
-1. 手順 8 の `copy` を流す。手順 8 のシェルを閉じていたら、先に、控えた作業用ディレクトリのパスで `WORK` を設定し直し、`export WRANGLER_LOG_PATH="$WORK/wrangler-logs"` も流し直す。
+1. 手順 8 の `copy` を流す。手順 8 のシェルを閉じていたら、先に、控えた作業用ディレクトリのパスで `WORK` を設定し直し、`export WRANGLER_LOG_PATH="$WORK/wrangler-logs"` も流し直す。流す前に、手順 8 の 3 のとおり引数を控えと目で照らす（2 つ目の引数が手順 2 で控えた新しい KV の id、1 つ目が古い KV の id）。このあとの 3・4 で流すたびにも同じように照らす。
 2. **書き込みの終わりを待つ**: 転送の直前に受け付けられた投稿の書き込みが終わるのを待つ（目安は 1 分。`wrangler.toml` の `[limits]` の CPU 時間の上限より十分に長い時間）。
 3. もう一度 `copy` を流す（古い KV の `share:` のキーをすべて挙げ直す）。`copied … key(s)` と出たら、2 に戻る。`nothing to copy` になるまで繰り返す。
-4. `verify` を流す。
+4. `verify` を流す。`OK:` の行に出る 2 つの ID の先頭 8 文字が、控えた古い KV の id と新しい KV の id の先頭とそれぞれ一致することを確かめる。
 5. 終わったら、作業用ディレクトリを消す（写した値のファイルと、wrangler のログ `wrangler-logs/` が入っている）。消したあと、ログの向け先の設定も外す（外さないと、このあとの wrangler が消したディレクトリを作り直す）。
 
    ```sh
@@ -703,7 +720,7 @@ curl -sI "https://qixxx.orukubami.sh/"
 
 **古いプロジェクトの `pages.dev`**: 古いプロジェクトの `pages.dev` の URL は転送の対象にならない。そこから作られたシェアは `pages.dev` の URL を持つので、古いドメインのリンクとしては扱わない（写す対象には `share:` のキーとして含まれる）。古いプロジェクトの `pages.dev` への到達を閉じる方法は **実行前に確認**。閉じられなくても先へ進んでよい（手順 16 でプロジェクトを消すと止まる）。
 
-**確かめ方**: `copy` が `nothing to copy`、`verify` が `OK:` を出す。
+**確かめ方**: `copy` が `nothing to copy`、`verify` が `OK:` を出し、`OK:` の行の 2 つの ID の先頭 8 文字が控えと一致する。
 
 **進まない条件**: シェアの記録の写しがキーごとの基準を満たさない。このときは古い KV を消さない（手順 16）。
 
@@ -751,7 +768,7 @@ curl -s "https://zintori.orukubami.sh/s?id=<id>"
 
 - [ ] 新しい URL で遊べる（デスクトップとスマホ）。
 - [ ] ランキングに投稿でき、一覧に出る。
-- [ ] POST TO X で X の投稿画面が開き、投稿の文が `ZINTORI で STAGE … を記録！ #ZINTORI`、URL が `https://zintori.orukubami.sh/s?id=…`、カードに `ZINTORI` が出る。
+- [ ] POST TO X で X の投稿画面が開き、投稿の文が `ZINTORI で STAGE … / SCORE … を記録！ #ZINTORI`、URL が `https://zintori.orukubami.sh/s?id=…`、カードに `ZINTORI` が出る。
 - [ ] 古い URL（パスとクエリ付き）が新しい URL へ転送される。
 - [ ] `https://zintori.orukubami.sh/s?id=適当な文字列` が 404 になる（[`docs/cloudflare-setup.md`](./cloudflare-setup.md) §5）。
 - [ ] ブラウザのタブのアイコン、ホーム画面のアイコン（「Z」）、`index.html` の OG 画像が新しい（`curl -s https://zintori.orukubami.sh/` の `og:image` が `og-image.png?v=080`）。
@@ -852,14 +869,14 @@ GitHub Release は作らない。
 3. **恒久的な転送に変える。** 手順 10 の転送のルールの状態コードを `302` から `301` に変え、2 の 3 つをもう一度流す。状態が `301` で、`location` が 2 と同じ。（`301` はブラウザに残るので、ここから先は古いドメインを古いプロジェクトの配信に戻せない。）
 4. **古い Pages のプロジェクト `qixxx` を消す**（これで古い `pages.dev` からの書き込みも止まる）。消した直後に、2 の 3 つをもう一度流し、状態が `301` で `location` が 2 と同じであることを確かめる。通らないときは、5 以降に進まず、1 の DNS の記録とルールを見直す（古い KV と古い D1 は残っているので、シェアとランキングの記録は失われていない）。
 5. **書き込みの終わりを待つ**: 消す直前に受け付けられた書き込みが終わるのを待つ（目安は 1 分。手順 11 の 2 と同じ）。
-6. **最後の写し**: 古い KV を残したまま、手順 8 と同じやり方で `share:` のキーをすべて挙げ直し、写して照らす。作業用ディレクトリを作り直し（手順 8 の 1。`WRANGLER_LOG_PATH` の設定を含む）、スクリプトを保存し直し（手順 8 の 2）、`copy` を `nothing to copy` になるまで流してから `verify` を流す。基準は手順 11 のキーごとの基準（`verify` が `OK:`）。終わったら作業用ディレクトリを消す（手順 11 の 5）。
+6. **最後の写し**: 古い KV を残したまま、手順 8 と同じやり方で `share:` のキーをすべて挙げ直し、写して照らす。作業用ディレクトリを作り直し（手順 8 の 1。`WRANGLER_LOG_PATH` の設定を含む）、スクリプトを保存し直し（手順 8 の 2）、`copy` を `nothing to copy` になるまで流してから `verify` を流す。流すたびに、手順 8 の 3 のとおり引数を控えと目で照らす（2 つ目の引数が手順 2 で控えた新しい KV の id、1 つ目が 0.2 で控えた古い KV の id）。基準は手順 11 のキーごとの基準（`verify` が `OK:` を出し、`OK:` の行の 2 つの ID の先頭 8 文字が控えと一致する）。終わったら作業用ディレクトリを消す（手順 11 の 5）。
 7. **古い KV を消す**: 6 の基準を満たしたことを確かめてから、古い KV `qixxx-shares` を画面で消す。消す前に、画面の KV の ID が 0.2 で控えた**古い** KV の id であることを照らす。基準を満たさないうちは古い KV を消さない。
 8. **古い D1 を消す**: 古い D1 `qixxx-scores` を画面で消す。消す前に、画面の Database ID が 0.2 で控えた**古い** D1 の `database_id` であることを照らす。残しておきたいときは、消す前に書き出しておく（`npx wrangler d1 export qixxx-scores --remote --output <リポジトリの外のパス>`。**実行前に確認**: `wrangler.toml` にない名前の D1 を名前で指定して書き出せること。書き出したファイルは `ip_hash` などを含むので共有しない）。
 
 **確かめ方**:
 
 - 2・3・4 のそれぞれで、古い URL（パスとクエリ付き）が新しい URL へ転送される（2 は `302`、3 と 4 は `301`）。最後の確かめは古いプロジェクトを消したあと（4）。
-- 6 の `verify` が `OK:` を出す。
+- 6 の `verify` が `OK:` を出し、`OK:` の行の 2 つの ID の先頭 8 文字が控えた古い KV と新しい KV の id と一致する。
 - 7・8 で消した KV と D1 の ID が、控えた古い ID と一致する。
 
 ```sh
@@ -935,7 +952,7 @@ curl -sI "https://qixxx.orukubami.sh/s?id=redirect-check"
 **止め方の候補**（**実行前に確認**: Cloudflare Pages の文書で、プロジェクトの全体に効くこと）:
 
 - 新しいドメインの割り当てを外す（手順 9 以降）。これだけでは `pages.dev` の URL は止まらないので、下のどちらかと合わせる。
-- Cloudflare Access で、新しいプロジェクトの全体（代表の URL、プレビューの URL、デプロイごとの URL）を守る。
+- Cloudflare Access で、新しいプロジェクトの全体（代表の URL、プレビューの URL、デプロイごとの URL）を守る。許可する相手をだれも入れない（全員を拒否する）設定にする（だれかを許可すると、その人からはまだ投稿できる）。
 - 新しいプロジェクト `zintori` を消す（すべての URL が止まる。D1・KV は残る。戻すにはプロジェクトを作り直す）。
 
 **確かめ方**:
@@ -951,9 +968,13 @@ curl -sI "https://qixxx.orukubami.sh/s?id=redirect-check"
    中身が空なので、アプリまで届いても記録は作られない。どちらも中身を読む前に回数の制限を数えるので、回数の数だけが増える（`/share` は新しい KV、`/api/scores` は新しい D1 の `ranking_rate_limits`。`functions/share.ts`、`functions/api/scores.ts`）。名前が引けないときは、`curl` が状態コード `000` を出して終わる。
 
 3. **判定**（URL ごと、2 つの POST ごと）:
-   - **合格**: 設定した止め方に対応する応答が返る。例: Cloudflare Access で守ったなら、Access のログインの画面への転送（`302` などで、転送先が Access のログインの URL）か、Access が返す拒否の応答。プロジェクトを消したなら、その `pages.dev` の名前が引けない（`000`）か、Cloudflare がプロジェクトのない名前に返す応答。新しいドメインの割り当てを外したなら、そのドメインに Pages の配信がないときの応答（`000`、または DNS の設定に応じた Cloudflare の応答）。どの応答が「止め方に対応する応答」かは、止める前に、止め方の文書（**実行前に確認**）で決めておく。
+   - **合格**: 設定した止め方に対応する応答が返る。例: Cloudflare Access で守ったなら、Access のログインの画面への転送（`302` などで、転送先が Access のログインの URL）か、Access が返す拒否の応答（このときは、下の「到達を制限する止め方の追加の条件」も満たすこと）。プロジェクトを消したなら、その `pages.dev` の名前が引けない（`000`）か、Cloudflare がプロジェクトのない名前に返す応答。新しいドメインの割り当てを外したなら、そのドメインに Pages の配信がないときの応答（`000`、または DNS の設定に応じた Cloudflare の応答）。どの応答が「止め方に対応する応答」かは、止める前に、止め方の文書（**実行前に確認**）で決めておく。
    - **まだ動いている**: アプリ自身が返す応答。`400`、`403`（`forbidden: origin mismatch`）、`413`、`415`、`422`、`429`（`rate limit exceeded`）、`500`、`200` など、本文が `{"error": …}` などのアプリの JSON の応答。`429` は止まったことを示さない（`/share` と `/api/scores` は、中身を確かめる前に回数の制限を掛けるので、動いている関数が `429` を返す）。
    - 状態コードだけで見分けにくいときは、`-o /dev/null` を外して本文を見る（アプリの応答は JSON の `{"error": …}`）。
+   - **到達を制限する止め方の追加の条件**: 止まったと言えるのは、**だれからも投稿できない**ときだけである。Cloudflare Access のように到達を制限する方法で止めたときは、認証なしの `curl` がログインの画面へ転送されたり拒否されたりするだけでは合格にしない（到達を許された利用者がまだ投稿できる設定でも、そうなるため）。次のどちらかを確かめる。
+     - 設定の画面で、許可する相手がだれもいない（全員を拒否する）設定になっていることを確かめる。許可の規則に、人・メールアドレス・グループ・サービスの鍵などがひとつでも残っていれば、この確かめにはならない。
+     - 許可されたセッション（Access のログインを通ったブラウザなど）からも、それぞれの URL で `POST /share` と `POST /api/scores` が通らない（アプリまで届かない）ことを確かめる。
+     - どちらも確かめられないなら、その URL を「止まった」と判定しない。
 4. **回数の制限に当たって判定できないとき**: 止め方を設定したのに `429` が返る、など、止め方が効いたかどうかを応答で確かめられないときは、時間を置いて（回数の制限の枠が戻るまで。どちらも 1 時間あたり 30 回で数える。`/api/scores` の `429` は `Retry-After` の秒数を返す）から、同じ URL でもう一度 2 を流す。合格と判定できるまで、その URL を「止まった」と扱わない。確かめのために何度も流すと枠を使い切るので、1 つの URL に流すのは各 1 回にする。
 5. すべての URL の 2 つの POST が合格になったら、止まったと扱う。プロジェクトの全体で閉じたことを画面で確かめられる止め方（プロジェクトを消した、など）でも、2〜4 を代表の `pages.dev` の URL と新しいドメインについては流す。
 
