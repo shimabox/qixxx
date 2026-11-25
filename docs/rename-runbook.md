@@ -41,12 +41,13 @@
 | 値 | 控える手順 | 使う手順 | 控える場所 |
 | --- | --- | --- | --- |
 | 古い KV の id（今の `wrangler.toml` の `[[kv_namespaces]]` の `id`） | 2 | 8, 11, 16 | 手元のメモ |
-| 古い D1 の `database_id`（今の `wrangler.toml` の `database_id`） | 2 | 戻し方 | 手元のメモ |
+| 古い D1 の `database_id`（今の `wrangler.toml` の `database_id`） | 2 | 2, 16, 戻し方 | 手元のメモ |
 | 新しい D1 の `database_id` | 2 | 2, 6 | 手元のメモ（`wrangler.toml` にも入る） |
 | 新しい KV の id | 2 | 2, 6, 8, 11, 16 | 手元のメモ（`wrangler.toml` にも入る） |
 | 新しい `RANKING_IP_HASH_KEY` | 6 | 後日、監査を有効にするとき | パスワード管理ソフトだけ。コマンドの引数、ファイル、チャット、リポジトリに書かない |
 | 確認用の投稿の `id` | 7 | 7 | 手元のメモ |
-| シェアの写しの作業用ディレクトリのパス | 8 | 11 | 手元のメモ（リポジトリの外に作る） |
+| シェアの写しの作業用ディレクトリのパス | 8（16 で作り直す） | 11, 16 | 手元のメモ（リポジトリの外に作る） |
+| 古いホストの DNS の記録（種類・内容・プロキシの状態） | 16 | 16 | 手元のメモ |
 
 ID は秘密ではない（使うには Cloudflare のアカウントの認証が要る）が、取り違えると古い本番を触るので、照らすたびに控えと突き合わせる。
 
@@ -55,7 +56,8 @@ ID は秘密ではない（使うには Cloudflare のアカウントの認証�
 - コマンドは、改名のブランチ（手順 5 のあとは main）の作業ツリーの直下で、`npx wrangler`（このリポジトリの wrangler 3.114.17）を使って流す。
 - `npx wrangler` を Cloudflare のアカウントに届かせるには、`npx wrangler login` などで認証しておく。
 - **`--remote` を付け忘れないこと。** wrangler 3.114.17 の `d1` のコマンドは、`--remote` を付けないとローカル（`.wrangler/state/`）に対して動き、エラーを出さないまま本番に何もしない（[`docs/ranking-runbook.md`](./ranking-runbook.md) 冒頭の警告）。この手順書の D1 のコマンドは、本番向けに `--remote` を付けて書いてある。
-- **KV のコマンド**（`kv key list` / `kv key get` / `kv bulk put`）は、ヘルプに `--local` があって `--remote` がない。**実行前に確認**: `--local` を付けないときにリモート（Cloudflare の KV）へ届くことを、`npx wrangler kv key list --help` と、手順 8 の最初の一覧の結果（古い KV のキーが出ること）で確かめる。
+- **KV のコマンド**（`kv key list` / `kv key get` / `kv bulk put`）は、ヘルプに `--local` があって `--remote` がない。wrangler 3.114.17 では、`--local` を付けないとリモート（Cloudflare の KV）へ届く（手順 8 の「確かめてあること」）。実行のときも、手順 8 の最初の一覧の結果（古い KV のキーが出ること）で確かめる。
+- **wrangler はログのファイルを残す。** wrangler は、出すメッセージをすべて（`kv key list` の一覧などを含む）既定のログの置き場所に追記する。KV の中身を読む手順 8・11・16 では、ログを作業用ディレクトリに向ける（手順 8 の 1）。
 - **古い ID のままの `wrangler.toml` で `zintori-scores --remote` を流さないこと。** 改名のブランチの `wrangler.toml` は、手順 2 で ID を差し替えるまで `database_name = "zintori-scores"` が古い D1（`qixxx-scores`）の `database_id` を指している。差し替える前に `npx wrangler d1 … zintori-scores --remote` を流すと、古い本番の D1 に当たる。
 
 ---
@@ -76,8 +78,14 @@ ID は秘密ではない（使うには Cloudflare のアカウントの認証�
 
    手元にしかないブランチなら、`origin/plan/2026-11-25-rename-zintori` を `plan/2026-11-25-rename-zintori` に替える。
 3. 衝突するなら、改名のブランチに main を merge して直し、`npm run lint`、`npm run typecheck`、`npm test`、`npm run e2e`、`npm run build` を流し直してから進む。
+4. 改名のブランチが検証済みであることを確かめる。対象は、これから使う commit（改名のブランチの先端。3 で main を merge したなら、その merge のあとの commit）。
+   - その commit を作業ツリーに出し（`git switch plan/2026-11-25-rename-zintori` のあと `git log -1 --format=%H` が対象の commit）、作業ツリーに未コミットの変更がない（`git status --short` が何も出さない）状態で、`npm run lint`、`npm run typecheck`、`npm test`、`npm run e2e`、`npm run build` を流す。
+   - GitHub に push 済みの commit なら、その commit の CI の結果を見てもよい（`.github/workflows/` の CI は lint・typecheck・テスト・build と E2E を流す。すべてのジョブが成功していること）。
 
-**確かめ方**: `git merge-tree` の終了コードが 0 で、出力に `CONFLICT` がない。
+**確かめ方**:
+
+- `git merge-tree` の終了コードが 0 で、出力に `CONFLICT` がない。
+- 4 の対象の commit で、`npm run lint`、`npm run typecheck`、`npm test`、`npm run e2e`、`npm run build` がすべて成功している（どれか 1 つでも失敗、または流していないなら、手順 2 に進まない）。
 
 **戻し方**: 何も変えていない。
 
@@ -151,6 +159,27 @@ Pages のプロジェクトはまだ作らない（手順 6）。
     ```sh
     npx wrangler d1 migrations apply zintori-scores --remote
     ```
+
+**途中で止まって再開するとき**（移行の一部だけを適用したところで止まった、など）:
+
+- 9 の「`scores` が出たら古い D1」という見分け方は、移行の一部を適用したあとの新しい D1 にも `scores` があるので使えない。対象は表の有無ではなく、**D1 の ID** で確かめる。
+  1. `git diff HEAD -- wrangler.toml` が何も出さず、`wrangler.toml` の `database_id` が 0.2 で控えた**新しい** D1 の `database_id` と同じで、控えた古い D1 の ID と違う。
+  2. wrangler が、その ID を新しい D1 として引くことを確かめる。
+
+     ```sh
+     npx wrangler d1 info zintori-scores --json
+     ```
+
+     出力の `uuid` が控えた新しい D1 の `database_id` と同じで、`name` が `zintori-scores`。`name` が `qixxx-scores` なら古い D1 を指している。止まって 5・8 をやり直す。（wrangler 3.114.17 の `d1 info` は、`wrangler.toml` の `database_name` に合う項目の `database_id` で D1 を引く。）**実行前に確認**: 出力の項目の名前（`uuid`、`name`）。名前が違えば、ID と D1 の名前に当たる項目で照らす。
+- 適用の状況は、wrangler が適用済みの移行を記録する表 `d1_migrations`（wrangler 3.114.17 の既定の名前。このリポジトリの `wrangler.toml` は `migrations_table` で名前を変えていない）で見る。
+
+  ```sh
+  npx wrangler d1 execute zintori-scores --remote --command "SELECT id, name FROM d1_migrations ORDER BY id;"
+  npx wrangler d1 migrations list zintori-scores --remote
+  ```
+
+  1 つ目が適用済みの移行、2 つ目が未適用の移行を出す。`d1_migrations` にない移行の表がすでにある（適用の途中で止まった移行の表の一部がある）ときは、そのまま流さず、どの移行のどこまでが入っているかを `sqlite_master` で確かめてから扱いを決める。
+- 再開は 10 の `npx wrangler d1 migrations apply zintori-scores --remote` を流し直す。`migrations apply` は `d1_migrations` にない移行だけを、番号の順に流す（未適用の分から再開する）。最初から流し直すために表を消すことはしない。
 
 **確かめ方**（[`docs/ranking-runbook.md`](./ranking-runbook.md) §1 にならう）:
 
@@ -269,6 +298,11 @@ git show origin/main:wrangler.toml
    - **Build command**: `npm run build`
    - **Build output directory**: `dist`
    - 環境変数 `NODE_VERSION`: 古いプロジェクトで設定しているときだけ、同じ値にする。
+   - **枝のプレビューの自動のデプロイを止める**（または対象の枝を絞る）。GitHub には改名の前の枝（`wrangler.toml` が古い名前 `qixxx` と古い D1・KV の ID のままの枝）が残っている。新しいプロジェクトがそれらの枝のプレビューを作ると、そのプレビューは古い本番の D1・KV に結び付き、そこからの投稿が古い本番に入る。プレビューの対象の枝を「なし」にする（絞るなら、手順 2 のあとの `wrangler.toml` を持つ枝だけにする）。
+     - プロジェクトを作る画面でこの設定ができないときは、作ったあとすぐに **Settings** → **Builds** のブランチごとの自動デプロイの設定（手順 3 と同じ画面）で止め、**Deployments** に改名の前の枝の Preview のデプロイが出ていれば消す（消すまでは、その URL から古い本番の D1・KV に書き込める）。
+     - **実行前に確認**: プロジェクトを作るときに枝のプレビューの自動のデプロイを止められるか、止め方と画面の場所（Cloudflare Pages の文書の「Branch deployment controls」）。作った直後に既存の枝のプレビューが作られるか。
+
+   **実行前に確認**: `wrangler.toml` の `name` と Pages のプロジェクトの名前が合わないときの振る舞い（このプロジェクトは両方とも `zintori` にするので合う。合わないときに設定が読まれない、ビルドが失敗する、などの扱いがあるかを Cloudflare Pages の文書の「Configuration」で確かめる）。
 
    **Save and Deploy** で、新しい名前と新しい ID の入った main から最初のデプロイが作られる。この時点では `RANKING_IP_HASH_KEY` がないので、ランキングの投稿とシェアの作成は D1・KV に書く前に失敗する（`functions/api/scores.ts`、`functions/share.ts`）。
 
@@ -291,7 +325,7 @@ git show origin/main:wrangler.toml
 
 5. `wrangler.toml` の `[limits] cpu_ms = 4000` は Workers の有料プランでだけ効く設定（`wrangler.toml` の `[limits]` のコメント）。**実行前に確認**: 新しいプロジェクトにも有料プランの設定が効くこと（アカウントのプランと、プロジェクトの Functions の設定の画面）。
 
-6. このデプロイの接続先を、D1 と KV で別々に確かめる。配信中の Production のデプロイについて、
+6. 接続先を、D1 と KV で別々に確かめる。確かめる対象は **Production のデプロイ**（3 でデプロイし直した、配信中の Production のデプロイ。Preview のデプロイではない）。そのデプロイについて、
    - `DB` の結び付けの D1 の ID が、手順 2 で控えた新しい D1 の `database_id` と同じ。
    - `SHARES` の結び付けの KV の ID が、手順 2 で控えた新しい KV の id と同じ。
 
@@ -299,7 +333,10 @@ git show origin/main:wrangler.toml
 
    「新しい KV にだけあるキーがある」「新しい D1 が空」は確かめ方にしない（片方しか分からず、ランキングの一覧は古い D1 でも空に見えることがあるため）。
 
-**確かめ方**: 6 の 2 つの ID が、どちらも控えた値と一致する。
+**確かめ方**:
+
+- 6 の Production のデプロイの 2 つの ID が、どちらも控えた値と一致する。
+- 枝のプレビューの自動のデプロイが止まっている（または対象の枝が絞られている）ことを設定の画面で確かめ、**Deployments** に改名の前の枝の Preview のデプロイがない。
 
 **進まない条件**: `DB` の D1 の ID と `SHARES` の KV の ID の両方が、手順 2 で控えた値と一致すると確かめられない。このときは手順 7 のカードの確認にも、手順 9 のドメインの割り当てにも進まない。
 
@@ -347,24 +384,40 @@ git show origin/main:wrangler.toml
 - 対象は `share:` で始まるキーだけ（`functions/_lib/kv.ts` の `shareRecordKey()`）。値は `{ score, stage, hi, at }` の JSON（`functions/_lib/types.ts` 16〜19 行）。
 - `ratelimit:` で始まるキー（`functions/_lib/kv.ts` の `rateLimitKey()`）は写さない。
 - 記録は `expirationTtl: SHARE_RECORD_TTL_SECONDS`（180 日。`functions/share.ts` 106〜108 行、`functions/_lib/kv.ts`）で書かれている。古い KV の一覧の `expiration`（絶対の時刻）をそのまま新しい KV に付けて、残りの期間を保つ。
-- 写しは同じキーに同じ値を書くので、何度流しても結果は同じ。
+- 写しは古い KV を読むだけで、古い KV には書かない。新しい KV には、古い KV の値と絶対の有効期限をそのまま書く。新しい KV にすでに同じ値・同じ有効期限で入っているキーは書かない。このため、途中で止まっても、流し直せば残りのキーだけを書き、同じキーを別の値で上書きすることはない。何度流しても結果は同じ。
+
+**wrangler 3.114.17 で確かめてあること**（`node_modules/wrangler/wrangler-dist/cli.js`）:
+
+- `kv key list` / `kv key get` / `kv bulk put` は、`--local` を付けないときに Cloudflare の API（リモート）へ届く（各コマンドの処理が `if (args.local) … else` でリモートの API を呼ぶ）。
+- リモートの `kv key list` は、API のカーソルをたどって全ページを取得し、1 つの JSON の配列として出す（`listKVNamespaceKeys` → `fetchListResult`）。
+- `--local` の `kv key list` は、手元の KV の 1 回の取得ぶん（**1,000 件**。Miniflare の `MAX_LIST_KEYS`）までしか出さない（ページ送りをしない）。下のスクリプトは、`--local` で一覧がその数に達したら、`verify` で合格を出さずに止まる。
+- `kv key get` は、`--text` を付けないとき、値のバイトをそのまま標準出力に書く（ログには書かない）。`--text` を付けると、値を wrangler のログの仕組みで出すので、ログのファイルにも値が残る。下のスクリプトは `--text` を付けない。
+- `kv bulk put` のファイルは JSON の配列で、各項目に `key`・`value`（文字列）と、任意で `expiration`（UNIX 時刻の秒）を持つ。
+- **wrangler は、画面に出すかどうかに関係なく、出すメッセージをすべて（`kv key list` の一覧と `kv key get --text` の値を含む）ログのファイルに追記する。** 既定の置き場所は wrangler の設定のディレクトリ（ホームに `.wrangler` があればその下、なければ OS ごとの設定の置き場の `.wrangler`）の `logs/`。環境変数 `WRANGLER_LOG_PATH` で置き場所を変えられる。下のスクリプトは、自分が呼ぶ wrangler のログを `<作業用ディレクトリ>/wrangler-logs/` に向ける。手で流す `kv` のコマンドも、下の 1 で同じ場所に向ける。
 
 **実行前に確認**:
 
-- `kv` のコマンドの既定の届き先（0.3）。
-- `npx wrangler kv key list --help`: 一覧に各キーの `name` と `expiration` が出ること、件数の上限とページ送り（全件が出るか）。最初の一覧の件数を、画面の `qixxx-shares` の中身と見比べる。
-- `npx wrangler kv key get --help`: `--text` で値がそのまま出ること。
-- `npx wrangler kv bulk put --help` と Cloudflare の文書: ファイルの書式（JSON の配列。各項目に `key`・`value`・`expiration`）と、KV が受け付ける有効期限の最短（今からどれだけ先から受け付けるか）。下のスクリプトは、残りが 600 秒より短いキーで止まる。
-- 下のスクリプトを、本番の前に手元の KV で一度試す（5 つ目以降の引数に `--local --persist-to <一時ディレクトリ>` を付けると、その引数が wrangler の各コマンドに足される）。
+- 最初の一覧（下の 1 のあとに流す `kv key list`）に古い KV の `share:` のキーが出て、各項目に `name` と `expiration` があること。件数を、画面の `qixxx-shares` の中身と見比べる。
+- KV が受け付ける有効期限の最短（今からどれだけ先から受け付けるか。Cloudflare の文書の KV の「Expiring keys」）。下のスクリプトは、書き込みが要るキーの残りが 600 秒より短いと、何も書かずに止まる。
+- 下のスクリプトを、本番の前に手元の KV で一度試す（5 つ目以降の引数に `--local --persist-to <一時ディレクトリ>` を付けると、その引数が wrangler の各コマンドに足される）。`--local` の一覧は 1,000 件までなので、試すキーは 1,000 件より少なくする。
 
 **やること**:
 
-1. 作業用ディレクトリをリポジトリの外に作り、パスを控える。
+1. 作業用ディレクトリをリポジトリの外に作り、パスを控える。同じシェルで流す wrangler のログを、作業用ディレクトリの中に向ける（このシェルを閉じたら、もう一度設定する）。
 
    ```sh
    WORK="$(mktemp -d)"
    echo "$WORK"
+   export WRANGLER_LOG_PATH="$WORK/wrangler-logs"
    ```
+
+   最初の一覧（実行前に確認）は、このあとに流す。
+
+   ```sh
+   npx wrangler kv key list --namespace-id <古い KV の id> --prefix share:
+   ```
+
+   `WRANGLER_LOG_PATH` を設定せずに `kv` のコマンドを流してしまったときは、既定のログの置き場所（上の「確かめてあること」）に、その時刻の `wrangler-….log` が残る。作業のあとに、そのファイルを消す（置き場所は、`WRANGLER_LOG=debug` を付けて流すと `Writing logs to "…"` と出る）。
 
 2. 次のスクリプトを `"$WORK/share-copy.mjs"` として保存する。
 
@@ -375,28 +428,56 @@ git show origin/main:wrangler.toml
    //   node <作業用ディレクトリ>/share-copy.mjs copy   <古い KV の id> <新しい KV の id> <作業用ディレクトリ>
    //   node <作業用ディレクトリ>/share-copy.mjs verify <古い KV の id> <新しい KV の id> <作業用ディレクトリ>
    //
-   // copy:   古い KV の share: のキーのうち、新しい KV にない(または絶対の有効期限が違う)
-   //         ものを、値と絶対の有効期限を保って新しい KV へ書く。何度流しても結果は同じ。
+   // copy:   古い KV のまだ有効な share: のキーのうち、新しい KV に同じ値・同じ絶対の
+   //         有効期限でまだ入っていないもの(書き込みが要るもの)を、値と絶対の有効期限を
+   //         保って新しい KV へ書く。書き込みが要るキーに、有効期限がないもの・残りが
+   //         MIN_REMAINING_SECONDS より短いものが 1 つでもあれば、何も書かずに止まる。
+   //         すでに写っているキーは、残りが短くても止める理由にしない。
+   //         古い KV には書かない。新しい KV には古い KV と同じ値・同じ有効期限だけを書く
+   //         ので、途中で止まっても、流し直せば残りだけを書く。何度流しても結果は同じ。
    // verify: 古い KV にあってまだ有効な share: のキーのそれぞれについて、新しい KV に
    //         同じキー・同じ値・同じ絶対の有効期限があるかを照らす。新しい KV にだけある
    //         キーは見ない(残す)。1 件でも合わなければ終了コード 1。
+   //         --local で一覧が 1,000 件に達したら(wrangler の --local の一覧は 1 回の
+   //         取得ぶんまで)、全件を見られないので合格を出さずに終了コード 1。
+   // 読み取った値が作業用ディレクトリの外に残らないよう、wrangler のログ
+   // (WRANGLER_LOG_PATH)を <作業用ディレクトリ>/wrangler-logs に向け、wrangler の
+   // 出力ファイル(WRANGLER_OUTPUT_FILE_PATH / WRANGLER_OUTPUT_FILE_DIRECTORY)を切る。
+   // kv key get には --text を付けない(付けると値がログのファイルにも書かれる)。
    // 5 つ目以降の引数は、そのまま wrangler の各コマンドに足す(手元で試すときの
    // `--local --persist-to <dir>` など)。
    import { execFileSync } from 'node:child_process';
-   import { writeFileSync } from 'node:fs';
-   import { join } from 'node:path';
+   import { mkdirSync, writeFileSync } from 'node:fs';
+   import { isAbsolute, join, relative, resolve, sep } from 'node:path';
 
-   const [mode, oldId, newId, workDir, ...extra] = process.argv.slice(2);
-   if (!['copy', 'verify'].includes(mode) || !oldId || !newId || !workDir) {
+   const [mode, oldId, newId, workDirArg, ...extra] = process.argv.slice(2);
+   if (!['copy', 'verify'].includes(mode) || !oldId || !newId || !workDirArg) {
      console.error('usage: node share-copy.mjs copy|verify <old-namespace-id> <new-namespace-id> <work-dir> [extra wrangler args]');
      process.exit(2);
    }
+   const workDir = resolve(workDirArg);
+   const fromCwd = relative(process.cwd(), workDir);
+   if (!(fromCwd === '..' || fromCwd.startsWith(`..${sep}`) || isAbsolute(fromCwd))) {
+     console.error('the work dir must be outside the current directory (the repository)');
+     process.exit(2);
+   }
 
-   // 残りの期間がこれより短いキーは写さずに止める(KV が受け付ける最短より十分に長く)。
+   // 書き込みが要るキーの残りの期間がこれより短いと止める(KV が受け付ける最短より十分に長く)。
    const MIN_REMAINING_SECONDS = 600;
+   // wrangler の --local の kv key list が 1 回に出す件数の上限(Miniflare の MAX_LIST_KEYS)。
+   const LOCAL_LIST_LIMIT = 1000;
+   const local = extra.includes('--local');
+
+   const logDir = join(workDir, 'wrangler-logs');
+   mkdirSync(logDir, { recursive: true });
+   const env = { ...process.env, WRANGLER_LOG_PATH: logDir, WRANGLER_LOG_SANITIZE: 'true' };
+   delete env.WRANGLER_OUTPUT_FILE_PATH;
+   delete env.WRANGLER_OUTPUT_FILE_DIRECTORY;
+
    const npx = process.platform === 'win32' ? 'npx.cmd' : 'npx';
    const wrangler = (args) =>
-     execFileSync(npx, ['wrangler', ...args, ...extra], { encoding: 'utf8', maxBuffer: 512 * 1024 * 1024, stdio: ['ignore', 'pipe', 'inherit'] });
+     execFileSync(npx, ['wrangler', ...args, ...extra], { encoding: 'utf8', env, maxBuffer: 512 * 1024 * 1024, stdio: ['ignore', 'pipe', 'inherit'] });
+   const nowSeconds = () => Math.floor(Date.now() / 1000);
 
    function list(id) {
      const keys = JSON.parse(wrangler(['kv', 'key', 'list', '--namespace-id', id, '--prefix', 'share:']));
@@ -404,67 +485,112 @@ git show origin/main:wrangler.toml
      return keys;
    }
 
-   function get(id, key) {
-     const text = wrangler(['kv', 'key', 'get', key, '--namespace-id', id, '--text']).replace(/\n$/, '');
+   // k は一覧の項目({ name, expiration })。読む前後に有効期限が来たキーは null を返す。
+   // それ以外の失敗は投げる(何も書かずに止まる)。
+   function get(id, k) {
+     const expired = () => typeof k.expiration === 'number' && nowSeconds() >= k.expiration;
+     let text;
+     try {
+       text = wrangler(['kv', 'key', 'get', k.name, '--namespace-id', id]);
+     } catch (err) {
+       if (expired()) return null;
+       throw err;
+     }
      let record;
      try {
        record = JSON.parse(text);
      } catch {
-       throw new Error(`${key}: the value read is not JSON`);
+       if (expired()) return null;
+       throw new Error(`${k.name}: the value read is not JSON`);
      }
+     if (record === null || typeof record !== 'object') throw new Error(`${k.name}: the value read is not a share record`);
      for (const field of ['score', 'stage', 'hi', 'at']) {
-       if (typeof record[field] !== 'number') throw new Error(`${key}: the value read is not a share record`);
+       if (typeof record[field] !== 'number') throw new Error(`${k.name}: the value read is not a share record`);
      }
      return text;
    }
 
-   const now = Math.floor(Date.now() / 1000);
    const oldKeys = list(oldId);
-   const newKeys = new Map(list(newId).map((k) => [k.name, k]));
+   const newList = list(newId);
+   const newKeys = new Map(newList.map((k) => [k.name, k]));
    console.log(`old: ${oldKeys.length} share: keys, new: ${newKeys.size} share: keys`);
+   const truncated = local && (oldKeys.length >= LOCAL_LIST_LIMIT || newList.length >= LOCAL_LIST_LIMIT);
 
    if (mode === 'copy') {
+     if (truncated) {
+       console.error(`warning: a --local list returned ${LOCAL_LIST_LIMIT} or more keys; --local lists only the first ${LOCAL_LIST_LIMIT}, so this run sees only part of the keys`);
+     }
      const problems = [];
-     const toCopy = [];
+     const toWrite = [];
+     let alreadyCopied = 0;
      for (const k of oldKeys) {
        if (typeof k.expiration !== 'number') {
          problems.push(`${k.name}: no expiration`);
          continue;
        }
-       if (k.expiration - now < MIN_REMAINING_SECONDS) {
-         problems.push(`${k.name}: expires in ${k.expiration - now}s`);
+       if (k.expiration <= nowSeconds()) continue; // 期限が来ている: 写すものはない
+       const copied = newKeys.get(k.name);
+       let value = null;
+       if (copied && copied.expiration === k.expiration) {
+         value = get(oldId, k);
+         if (value === null) continue; // 読むあいだに期限が来た
+         const copiedValue = get(newId, copied);
+         if (copiedValue === null) continue; // 同じ有効期限なので、古い側も期限が来ている
+         if (copiedValue === value) {
+           alreadyCopied++;
+           continue; // すでに写っている: 残りが短くても止めない
+         }
+       }
+       // ここから先は書き込みが要るキー
+       const remaining = k.expiration - nowSeconds();
+       if (remaining < MIN_REMAINING_SECONDS) {
+         problems.push(`${k.name}: expires in ${remaining}s`);
          continue;
        }
-       const copied = newKeys.get(k.name);
-       if (copied && copied.expiration === k.expiration) continue;
-       toCopy.push({ key: k.name, value: get(oldId, k.name), expiration: k.expiration });
+       if (value === null) value = get(oldId, k);
+       if (value === null) continue;
+       toWrite.push({ key: k.name, value, expiration: k.expiration });
+     }
+     // 読むのに時間がかかったときのため、書く直前にもう一度、残りの期間を照らす。
+     for (const item of toWrite) {
+       const remaining = item.expiration - nowSeconds();
+       if (remaining < MIN_REMAINING_SECONDS) problems.push(`${item.key}: expires in ${remaining}s`);
      }
      if (problems.length > 0) {
        console.error(problems.join('\n'));
        console.error(`stopped: ${problems.length} key(s) above need checking; nothing was written`);
        process.exit(1);
      }
-     if (toCopy.length === 0) {
-       console.log('nothing to copy');
+     if (toWrite.length === 0) {
+       console.log(`nothing to copy (${alreadyCopied} key(s) already copied)`);
      } else {
        const file = join(workDir, 'share-copy.json');
-       writeFileSync(file, JSON.stringify(toCopy));
+       writeFileSync(file, JSON.stringify(toWrite), { mode: 0o600 });
        wrangler(['kv', 'bulk', 'put', file, '--namespace-id', newId]);
-       console.log(`copied ${toCopy.length} key(s); the values are in ${file} (delete it when done)`);
+       console.log(`copied ${toWrite.length} key(s) (${alreadyCopied} already copied); the values are in ${file} (delete the work dir when done)`);
      }
    } else {
+     if (truncated) {
+       console.error(`stopped: a --local list returned ${LOCAL_LIST_LIMIT} or more keys; --local lists only the first ${LOCAL_LIST_LIMIT}, so not every key can be checked`);
+       process.exit(1);
+     }
      const problems = [];
      let checked = 0;
      for (const k of oldKeys) {
-       if (typeof k.expiration === 'number' && k.expiration <= now) continue;
-       checked++;
+       if (typeof k.expiration === 'number' && k.expiration <= nowSeconds()) continue;
        const copied = newKeys.get(k.name);
        if (!copied) {
+         checked++;
          problems.push(`${k.name}: missing in the new namespace`);
        } else if (copied.expiration !== k.expiration) {
+         checked++;
          problems.push(`${k.name}: expiration ${copied.expiration} in the new namespace, ${k.expiration} in the old one`);
-       } else if (get(newId, k.name) !== get(oldId, k.name)) {
-         problems.push(`${k.name}: the values differ`);
+       } else {
+         const value = get(oldId, k);
+         const copiedValue = value === null ? null : get(newId, copied);
+         if (value === null || copiedValue === null) continue; // 照らすあいだに期限が来た
+         checked++;
+         if (copiedValue !== value) problems.push(`${k.name}: the values differ`);
        }
      }
      console.log(`checked ${checked} key(s), ${checked - problems.length} match`);
@@ -476,18 +602,21 @@ git show origin/main:wrangler.toml
    }
    ```
 
-3. リポジトリの直下で、写してから照らす。キー 1 つごとに wrangler を呼ぶので、件数に比例して時間がかかる。
+3. リポジトリの直下で、写してから照らす。キー 1 つごとに wrangler を呼ぶ（新しい KV にない・有効期限が違うキーは古い KV を 1 回、同じ有効期限で入っているキーは両方を 1 回ずつ読む）ので、件数に比例して時間がかかる。
 
    ```sh
    node "$WORK/share-copy.mjs" copy <古い KV の id> <新しい KV の id> "$WORK"
    node "$WORK/share-copy.mjs" verify <古い KV の id> <新しい KV の id> "$WORK"
    ```
 
-4. `copy` が `stopped:` で止まったら、その場で止めて、挙がったキーを確かめる。
-   - `no expiration`: 有効期限のないキー。このリポジトリのコードは `share:` のキーを必ず有効期限つきで書くので、想定外。中身と出どころを確かめてから扱いを決める。
-   - `expires in …s`: 残りが短いキー。期限で消えるのを待ってから、もう一度 `copy` を流す。
+   途中で止まった（エラーで終わった、手で止めた）ときは、同じ `copy` を流し直す。古い KV には書かず、新しい KV に同じ値・同じ有効期限で入っているキーは書かないので、流し直しても同じキーを壊さない。`$WORK/share-copy.json` は流すたびに作り直す。
 
-**確かめ方**: `verify` が `OK:` を出し、終了コードが 0。
+4. `copy` が `stopped:` で止まったら、その場で止めて、挙がったキーを確かめる。`stopped:` のときは何も書いていない。
+   - `no expiration`: 有効期限のないキー。このリポジトリのコードは `share:` のキーを必ず有効期限つきで書くので、想定外。中身と出どころを確かめてから扱いを決める。
+   - `expires in …s`: 書き込みが要る（新しい KV にまだ同じ値・同じ有効期限で入っていない）キーで、残りが短い。期限で消えるのを待ってから、もう一度 `copy` を流す。すでに写っているキーは、残りが短くても挙がらない。
+   - `--local` で試したときに `warning: a --local list returned …` と出たら、一覧が 1,000 件で切れている。この `copy` は一部のキーしか見ていない（`verify` は合格を出さない）。
+
+**確かめ方**: `verify` が `OK:` を出し、終了コードが 0。`--local` の一覧が 1,000 件に達したときは、`verify` は `stopped:` を出して終了コード 1 で終わる（合格にしない）。
 
 **戻し方**: 新しい KV に書いただけで、古い KV は変わらない。
 
@@ -555,15 +684,18 @@ curl -sI "https://qixxx.orukubami.sh/"
 
 **やること**:
 
-1. 手順 8 の `copy` を流す。
+1. 手順 8 の `copy` を流す。手順 8 のシェルを閉じていたら、先に、控えた作業用ディレクトリのパスで `WORK` を設定し直し、`export WRANGLER_LOG_PATH="$WORK/wrangler-logs"` も流し直す。
 2. **書き込みの終わりを待つ**: 転送の直前に受け付けられた投稿の書き込みが終わるのを待つ（目安は 1 分。`wrangler.toml` の `[limits]` の CPU 時間の上限より十分に長い時間）。
 3. もう一度 `copy` を流す（古い KV の `share:` のキーをすべて挙げ直す）。`copied … key(s)` と出たら、2 に戻る。`nothing to copy` になるまで繰り返す。
 4. `verify` を流す。
-5. 終わったら、作業用ディレクトリを消す（写した値のファイルが入っている）。
+5. 終わったら、作業用ディレクトリを消す（写した値のファイルと、wrangler のログ `wrangler-logs/` が入っている）。消したあと、ログの向け先の設定も外す（外さないと、このあとの wrangler が消したディレクトリを作り直す）。
 
    ```sh
    rm -r "$WORK"
+   unset WRANGLER_LOG_PATH
    ```
+
+   `WRANGLER_LOG_PATH` を設定せずに `kv` のコマンドを流したことがあれば、手順 8 の 1 のとおり、既定のログの置き場所に残ったその時刻のファイルも消す。
 
 **合格の基準はキーごと**: 古い KV にあってまだ有効な `share:` のキーのそれぞれについて、新しい KV に同じキー・同じ値・同じ絶対の有効期限があること（`verify` が見る）。新しい KV にだけあるキー（確認用や、切り替え後のシェア）はそのまま残す。総件数の一致は基準にしない。
 
@@ -604,6 +736,18 @@ curl -s "https://zintori.orukubami.sh/s?id=<id>"
 ## 13. 切り替え後の確認の一覧
 
 **誰が**: 持ち主（ブラウザとコマンド）
+
+**やること**（上から順に行い、行ったものに印を付ける）:
+
+- [ ] 新しい URL `https://zintori.orukubami.sh/` を、デスクトップとスマホのブラウザで開いて 1 回遊ぶ。
+- [ ] ランキングに 1 件投稿し、タイトル画面の **RANKING** の一覧を開く（確認用の投稿の扱いは手順 7 の 7 と同じ）。
+- [ ] GAME OVER の画面で **POST TO X** を押す（投稿はしなくてよい）。投稿の文の URL の `id` で `https://zintori.orukubami.sh/og?id=<id>` を開く。
+- [ ] 古い URL をパスとクエリ付きで開く（`curl -sI "https://qixxx.orukubami.sh/s?id=redirect-check"` とブラウザ）。
+- [ ] `https://zintori.orukubami.sh/s?id=適当な文字列` を開く。
+- [ ] ブラウザのタブのアイコンと、ホーム画面に追加したときのアイコンを見る。`curl -s https://zintori.orukubami.sh/` の `og:image` を見る。
+- [ ] Cloudflare の Web Analytics の画面を開く。
+
+**確かめ方**（上のそれぞれについて、合っていたら印を付ける）:
 
 - [ ] 新しい URL で遊べる（デスクトップとスマホ）。
 - [ ] ランキングに投稿でき、一覧に出る。
@@ -687,30 +831,46 @@ GitHub Release は作らない。
 
 古い Pages のプロジェクト、古い D1、古い KV は、消したあとは戻せない。消してよい根拠は次のとおり。
 
-- 古い KV の記録は、どれも書いてから 180 日で消える（`functions/_lib/kv.ts` の `SHARE_RECORD_TTL_SECONDS`）。有効な記録は、下の (3) で新しい KV に写っていることを確かめてから消す。
+- 古い KV の記録は、どれも書いてから 180 日で消える（`functions/_lib/kv.ts` の `SHARE_RECORD_TTL_SECONDS`）。有効な記録は、下の 6 で新しい KV に写っていることを確かめてから消す。
 - 古い D1 のランキングは新しい D1 に移さない（この切り替えの決まり）。
 
-**やること**:
+古い Pages のプロジェクトを消す前に、転送が Pages に頼らずに働くことを確かめる。
 
-まず、手順 10 の転送のルールの状態コードを `302` から恒久的な転送の `301` に変える。そのうえで、次の順で行う。
+**やること**（この順に行う。**途中の確かめが通らないときは、次へ進まない**）:
 
-1. **古いホストに要る DNS の設定を整える。** 古いプロジェクトを消すと、古いホストの割り当て（と、それに伴う DNS の記録）がなくなりうる。転送のルールが働き続けるには、古いホストの DNS の記録が Cloudflare を通る（プロキシされる）状態で残っている必要がある見込み。**実行前に確認**: 古いプロジェクトを消したあとも転送のために古いホストに要る DNS の設定（Cloudflare の文書の、転送だけを行うホストの DNS の節）。古いプロジェクトを消す前に整える。
-2. **古い Pages のプロジェクト `qixxx` を消す**（これで古い `pages.dev` からの書き込みも止まる）。消したあと、処理中だった書き込みが終わるのを待つ（目安は 1 分）。
-3. 古い KV を残したまま、手順 8 と同じやり方で `share:` のキーをもう一度すべて挙げ、新しい KV にまだない有効なキーがあれば写して照らす（作業用ディレクトリを作り直し、`copy` → `verify`。終わったら作業用ディレクトリを消す）。
-4. 手順 11 のキーごとの基準を満たしたこと（`verify` が `OK:`）を確かめてから、古い KV `qixxx-shares` を画面で消す。基準を満たさないうちは古い KV を消さない。
-5. 古い D1 `qixxx-scores` を画面で消す。残しておきたいときは、消す前に書き出しておく（`npx wrangler d1 export qixxx-scores --remote --output <リポジトリの外のパス>`。**実行前に確認**: `wrangler.toml` にない名前の D1 を名前で指定して書き出せること。書き出したファイルは `ip_hash` などを含むので共有しない）。
+1. **古いホストの DNS を、Pages に頼らない記録に切り替える。** 今の古いホスト `qixxx.orukubami.sh` の DNS の記録は、Pages のカスタムドメインのための記録（古いプロジェクトの `pages.dev` を指す CNAME の見込み）で、古いプロジェクトを消すとなくなりうる。ゾーン `orukubami.sh` → **DNS** → **Records** で、今の記録の種類・内容・プロキシの状態を手元のメモに控えてから、Pages を指さない、プロキシ付き（オレンジの雲）の記録に置き換える。転送のルールは Cloudflare の手前で働くので、記録の行き先にはリクエストが届かない。
+   - **実行前に確認**: 転送だけを行うホストの DNS の記録の書き方（Cloudflare の文書の、転送だけを行うホストの DNS の節。候補は、プロキシ付きの `AAAA` の `100::`）と、Pages のカスタムドメインが使っている記録を書き換えてよいか（書き換えると Pages の画面でカスタムドメインが無効と出るか）。
+2. **転送を確かめる**（まだ `302`）。パスとクエリを付けた古い URL が、新しい URL へ転送されることを確かめる。
+
+   ```sh
+   curl -sI "https://qixxx.orukubami.sh/s?id=redirect-check"
+   curl -sI "https://qixxx.orukubami.sh/og?id=redirect-check"
+   curl -sI "https://qixxx.orukubami.sh/"
+   ```
+
+   状態が `302` で、`location` がそれぞれ `https://zintori.orukubami.sh/s?id=redirect-check`、`https://zintori.orukubami.sh/og?id=redirect-check`、`https://zintori.orukubami.sh/`。通らないときは、1 で控えた記録に戻して止まる。
+3. **恒久的な転送に変える。** 手順 10 の転送のルールの状態コードを `302` から `301` に変え、2 の 3 つをもう一度流す。状態が `301` で、`location` が 2 と同じ。（`301` はブラウザに残るので、ここから先は古いドメインを古いプロジェクトの配信に戻せない。）
+4. **古い Pages のプロジェクト `qixxx` を消す**（これで古い `pages.dev` からの書き込みも止まる）。消した直後に、2 の 3 つをもう一度流し、状態が `301` で `location` が 2 と同じであることを確かめる。通らないときは、5 以降に進まず、1 の DNS の記録とルールを見直す（古い KV と古い D1 は残っているので、シェアとランキングの記録は失われていない）。
+5. **書き込みの終わりを待つ**: 消す直前に受け付けられた書き込みが終わるのを待つ（目安は 1 分。手順 11 の 2 と同じ）。
+6. **最後の写し**: 古い KV を残したまま、手順 8 と同じやり方で `share:` のキーをすべて挙げ直し、写して照らす。作業用ディレクトリを作り直し（手順 8 の 1。`WRANGLER_LOG_PATH` の設定を含む）、スクリプトを保存し直し（手順 8 の 2）、`copy` を `nothing to copy` になるまで流してから `verify` を流す。基準は手順 11 のキーごとの基準（`verify` が `OK:`）。終わったら作業用ディレクトリを消す（手順 11 の 5）。
+7. **古い KV を消す**: 6 の基準を満たしたことを確かめてから、古い KV `qixxx-shares` を画面で消す。消す前に、画面の KV の ID が 0.2 で控えた**古い** KV の id であることを照らす。基準を満たさないうちは古い KV を消さない。
+8. **古い D1 を消す**: 古い D1 `qixxx-scores` を画面で消す。消す前に、画面の Database ID が 0.2 で控えた**古い** D1 の `database_id` であることを照らす。残しておきたいときは、消す前に書き出しておく（`npx wrangler d1 export qixxx-scores --remote --output <リポジトリの外のパス>`。**実行前に確認**: `wrangler.toml` にない名前の D1 を名前で指定して書き出せること。書き出したファイルは `ip_hash` などを含むので共有しない）。
 
 **確かめ方**:
+
+- 2・3・4 のそれぞれで、古い URL（パスとクエリ付き）が新しい URL へ転送される（2 は `302`、3 と 4 は `301`）。最後の確かめは古いプロジェクトを消したあと（4）。
+- 6 の `verify` が `OK:` を出す。
+- 7・8 で消した KV と D1 の ID が、控えた古い ID と一致する。
 
 ```sh
 curl -sI "https://qixxx.orukubami.sh/s?id=redirect-check"
 ```
 
-古いプロジェクトを消したあとに、状態が `301` で、`location` が `https://zintori.orukubami.sh/s?id=redirect-check`（パスとクエリが保たれている）。
+すべてを終えたあとにも、状態が `301` で、`location` が `https://zintori.orukubami.sh/s?id=redirect-check`（パスとクエリが保たれている）。
 
 **進まない条件**: シェアの記録の写しがキーごとの基準を満たさない。このときは古い KV を消さない。
 
-**戻し方**: 戻せない。
+**戻し方**: 1・2 は、1 で控えた DNS の記録に戻せる。3 で `301` にしたあとは、ブラウザに残った転送を取り消せない。4 で古いプロジェクトを消したあとは戻せない。
 
 ---
 
@@ -778,15 +938,24 @@ curl -sI "https://qixxx.orukubami.sh/s?id=redirect-check"
 - Cloudflare Access で、新しいプロジェクトの全体（代表の URL、プレビューの URL、デプロイごとの URL）を守る。
 - 新しいプロジェクト `zintori` を消す（すべての URL が止まる。D1・KV は残る。戻すにはプロジェクトを作り直す）。
 
-**確かめ方**: 投稿できるデプロイの URL と別名を、`zintori` の **Deployments** の一覧からすべて挙げる（手順 9 以降は新しいドメインも）。止める**前に**それぞれへ次を流して `400` が返ることを見ておき、止めた**あとに** `400` が返らなくなったことを見る。
+**確かめ方**:
 
-```sh
-curl -s -o /dev/null -w "%{http_code}\n" -X POST "<URL>/share" -H "Origin: <URL>" -H "Content-Type: application/json" --data "{}"
-```
+1. **対象の URL をすべて挙げる。** 新しいプロジェクトの代表の `pages.dev` の URL、`zintori` の **Deployments** の一覧に出るデプロイごとの URL と枝の別名の URL、割り当て済みなら新しいドメイン `https://zintori.orukubami.sh`。
+2. **止めたあとに、それぞれの URL について `POST /share` と `POST /api/scores` の両方を流す**（`<URL>` は末尾の `/` なし。`Origin` を同じ URL にして、アプリの Origin の確かめを通す形にする）。
 
-- `400` は、シェアの作成の関数まで届いている（中身が空なので記録は作られない。新しい KV の回数制限の数だけが 1 つ増える）。同じデプロイがランキングの投稿（`/api/scores`）も受け付けている。
-- 止めたあとは、止め方によって、ログインの画面への転送、`403`、`404` などになる。
-- プロジェクトの全体で閉じたことを画面で確かめられる止め方（プロジェクトを消した、など）なら、それを確かめ方にしてよい。
+   ```sh
+   curl -s -o /dev/null -w "%{http_code} %{redirect_url}\n" -X POST "<URL>/share" -H "Origin: <URL>" -H "Content-Type: application/json" --data "{}"
+   curl -s -o /dev/null -w "%{http_code} %{redirect_url}\n" -X POST "<URL>/api/scores" -H "Origin: <URL>" -H "Content-Type: application/json" --data "{}"
+   ```
+
+   中身が空なので、アプリまで届いても記録は作られない。どちらも中身を読む前に回数の制限を数えるので、回数の数だけが増える（`/share` は新しい KV、`/api/scores` は新しい D1 の `ranking_rate_limits`。`functions/share.ts`、`functions/api/scores.ts`）。名前が引けないときは、`curl` が状態コード `000` を出して終わる。
+
+3. **判定**（URL ごと、2 つの POST ごと）:
+   - **合格**: 設定した止め方に対応する応答が返る。例: Cloudflare Access で守ったなら、Access のログインの画面への転送（`302` などで、転送先が Access のログインの URL）か、Access が返す拒否の応答。プロジェクトを消したなら、その `pages.dev` の名前が引けない（`000`）か、Cloudflare がプロジェクトのない名前に返す応答。新しいドメインの割り当てを外したなら、そのドメインに Pages の配信がないときの応答（`000`、または DNS の設定に応じた Cloudflare の応答）。どの応答が「止め方に対応する応答」かは、止める前に、止め方の文書（**実行前に確認**）で決めておく。
+   - **まだ動いている**: アプリ自身が返す応答。`400`、`403`（`forbidden: origin mismatch`）、`413`、`415`、`422`、`429`（`rate limit exceeded`）、`500`、`200` など、本文が `{"error": …}` などのアプリの JSON の応答。`429` は止まったことを示さない（`/share` と `/api/scores` は、中身を確かめる前に回数の制限を掛けるので、動いている関数が `429` を返す）。
+   - 状態コードだけで見分けにくいときは、`-o /dev/null` を外して本文を見る（アプリの応答は JSON の `{"error": …}`）。
+4. **回数の制限に当たって判定できないとき**: 止め方を設定したのに `429` が返る、など、止め方が効いたかどうかを応答で確かめられないときは、時間を置いて（回数の制限の枠が戻るまで。どちらも 1 時間あたり 30 回で数える。`/api/scores` の `429` は `Retry-After` の秒数を返す）から、同じ URL でもう一度 2 を流す。合格と判定できるまで、その URL を「止まった」と扱わない。確かめのために何度も流すと枠を使い切るので、1 つの URL に流すのは各 1 回にする。
+5. すべての URL の 2 つの POST が合格になったら、止まったと扱う。プロジェクトの全体で閉じたことを画面で確かめられる止め方（プロジェクトを消した、など）でも、2〜4 を代表の `pages.dev` の URL と新しいドメインについては流す。
 
 ---
 
@@ -806,20 +975,22 @@ curl -s -o /dev/null -w "%{http_code}\n" -X POST "<URL>/share" -H "Origin: <URL>
 
 | 手順 | 確かめること | 見るもの |
 | --- | --- | --- |
-| 0.3・8 | `kv key list` / `kv key get` / `kv bulk put` が、`--local` を付けないときにリモートへ届くこと | `npx wrangler kv key list --help`、手順 8 の最初の一覧 |
+| 0.3・8 | `kv key list` / `kv key get` / `kv bulk put` が、`--local` を付けないときに実際にリモートへ届くこと（wrangler のコードでは確かめてある） | 手順 8 の最初の一覧 |
 | 2 | `kv namespace create` の出力の title が `zintori-shares` であること | コマンドの出力 |
+| 2 | 再開するときの `d1 info --json` の出力の項目の名前（`uuid`、`name`） | `npx wrangler d1 info --help`、コマンドの出力 |
 | 3 | 古いプロジェクトの自動のデプロイ（本番とプレビュー）の止め方と画面の場所 | Cloudflare Pages の文書（Branch deployment controls） |
 | 4 | Pages の Git の接続がリポジトリ名の変更に追従するか。追従しないときのつなぎ直し方 | Cloudflare Pages の文書（Git 連携） |
+| 6 | プロジェクトを作るときに枝のプレビューの自動のデプロイを止める（または対象の枝を絞る）方法と画面の場所。作った直後に既存の枝のプレビューが作られるか | Cloudflare Pages の文書（Branch deployment controls） |
+| 6 | `wrangler.toml` の `name` と Pages のプロジェクトの名前が合わないときの振る舞い | Cloudflare Pages の文書（Configuration） |
 | 6 | `pages secret put` の使い方 | `npx wrangler pages secret put --help` |
 | 6 | `wrangler.toml` の `[limits]`（有料プランの設定）が新しいプロジェクトにも効くこと | アカウントのプランと、プロジェクトの Functions の設定の画面 |
 | 6 | 配信中のデプロイの `DB`・`SHARES` の結び付けの ID を見る画面の場所 | Cloudflare の画面と文書 |
-| 8 | 一覧に `name` と `expiration` が出ること、件数の上限とページ送り | `npx wrangler kv key list --help`、画面の件数 |
-| 8 | `kv key get --text` の出力が値そのままであること | `npx wrangler kv key get --help` |
-| 8 | `kv bulk put` のファイルの書式と、KV が受け付ける有効期限の最短 | `npx wrangler kv bulk put --help`、Cloudflare の文書 |
-| 8 | 写しのスクリプトの動き | 手元の KV（`--local --persist-to <一時ディレクトリ>`）で一度試す |
+| 8 | 一覧の各項目に `name` と `expiration` が出ること、件数が画面と合うこと（ページ送りはリモートでは wrangler が全ページを取る。コードで確かめてある） | 手順 8 の最初の一覧、画面の件数 |
+| 8 | KV が受け付ける有効期限の最短 | Cloudflare の文書（KV の Expiring keys） |
+| 8 | 写しのスクリプトの動き（`--local` の一覧は 1,000 件まで） | 手元の KV（`--local --persist-to <一時ディレクトリ>`）で一度試す |
 | 10 | リダイレクトルールの設定画面と書き方（ホストの指定、パスとクエリを保つ指定、302）、Pages のカスタムドメインに効くこと、302 にキャッシュの指定が付かないこと | Cloudflare の文書（Single Redirects） |
 | 11 | 古いプロジェクトの `pages.dev` への到達を閉じる方法（閉じられなくても進んでよい） | Cloudflare Pages の文書 |
-| 16 | 古いプロジェクトを消したあとも転送のために古いホストに要る DNS の設定 | Cloudflare の文書 |
+| 16 | 古いホストの DNS を、Pages に頼らないプロキシ付きの記録にする書き方（候補は `AAAA` の `100::`）と、Pages のカスタムドメインの記録を書き換えてよいか | Cloudflare の文書（転送だけを行うホストの DNS） |
 | 16 | `wrangler.toml` にない名前の D1 を名前で指定して書き出せること | `npx wrangler d1 export --help` |
 | 戻し方 | 新しいプロジェクトの進行中のビルドの止め方 | Cloudflare Pages の文書 |
-| 戻し方 | 新しい側の投稿の受け付けを、プロジェクトの全体で止める方法 | Cloudflare Pages の文書（Access、プロジェクトの削除） |
+| 戻し方 | 新しい側の投稿の受け付けを、プロジェクトの全体で止める方法と、止めたときに返る応答（確かめ方の合格の応答） | Cloudflare Pages の文書（Access、プロジェクトの削除） |
