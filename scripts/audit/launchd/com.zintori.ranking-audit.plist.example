@@ -3,18 +3,18 @@
 <plist version="1.0">
 <dict>
   <key>Label</key>
-  <string>com.qixxx.ranking-audit</string>
+  <string>com.zintori.ranking-audit</string>
   <key>ProgramArguments</key>
   <array>
     <string>/bin/sh</string>
-    <string>__QIXXX_REPO_PATH__/scripts/audit/launchd/run-ranking-audit.sh</string>
+    <string>__ZINTORI_REPO_PATH__/scripts/audit/launchd/run-ranking-audit.sh</string>
   </array>
   <key>WorkingDirectory</key>
-  <string>__QIXXX_REPO_PATH__</string>
+  <string>__ZINTORI_REPO_PATH__</string>
   <key>EnvironmentVariables</key>
   <dict>
-    <key>QIXXX_REPO_PATH</key>
-    <string>__QIXXX_REPO_PATH__</string>
+    <key>ZINTORI_REPO_PATH</key>
+    <string>__ZINTORI_REPO_PATH__</string>
     <key>NODE_BIN_DIR</key>
     <string>__NODE_BIN_DIR__</string>
     <key>CLOUDFLARE_ACCOUNT_ID</key>

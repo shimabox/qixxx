@@ -1,5 +1,5 @@
 {
-  "name": "qixxx",
+  "name": "zintori",
   "version": "0.6.1",
   "description": "A QIX clone game written in TypeScript",
   "type": "module",
@@ -12,9 +12,9 @@
     "test": "vitest run",
     "e2e": "playwright test",
     "pages:dev": "wrangler pages dev dist",
-    "ranking:local:show": "wrangler d1 execute qixxx-scores --local --command \"SELECT rank_seq, score, stage, name, status, datetime(created_at/1000,'unixepoch') AS created FROM scores ORDER BY score DESC\"",
-    "ranking:local:clear-pending": "wrangler d1 execute qixxx-scores --local --command \"DELETE FROM scores WHERE status='pending'\"",
-    "ranking:local:reset": "wrangler d1 execute qixxx-scores --local --command \"DELETE FROM scores\"",
+    "ranking:local:show": "wrangler d1 execute zintori-scores --local --command \"SELECT rank_seq, score, stage, name, status, datetime(created_at/1000,'unixepoch') AS created FROM scores ORDER BY score DESC\"",
+    "ranking:local:clear-pending": "wrangler d1 execute zintori-scores --local --command \"DELETE FROM scores WHERE status='pending'\"",
+    "ranking:local:reset": "wrangler d1 execute zintori-scores --local --command \"DELETE FROM scores\"",
     "ranking:local:audit": "RANKING_IP_HASH_KEY=$(grep RANKING_IP_HASH_KEY .dev.vars | cut -d= -f2) npx vite-node scripts/audit/cli.ts",
     "ranking:remote:audit": "npx vite-node scripts/audit/cli.ts --remote",
     "docs:shots": "npx vite-node scripts/doc-shots/cli.ts"

@@ -1,5 +1,5 @@
 -- Score ranking. Applied via
--- `wrangler d1 migrations apply qixxx-scores` — locally during development
+-- `wrangler d1 migrations apply zintori-scores` — locally during development
 -- (wrangler's local D1 emulation, no Cloudflare account action required),
 -- and against the real D1 database only after the deployment runbook's
 -- production safeguards have been completed (see docs/ranking-runbook.md).

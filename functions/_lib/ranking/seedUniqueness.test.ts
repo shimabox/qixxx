@@ -11,7 +11,7 @@ import { computeReplayHash } from './hash';
 import { computeRngKey } from './rngKey';
 import { encodeRle, type InputSample } from '../../../src/core/rle';
 
-const SELF_ORIGIN = 'https://qixxx.example';
+const SELF_ORIGIN = 'https://zintori.example';
 const IP_HASH_KEY = 'seed-uniqueness-test-hmac-key';
 
 function rleFor(variant: number): Uint8Array {

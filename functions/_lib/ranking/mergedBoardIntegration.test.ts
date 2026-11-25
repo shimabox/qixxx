@@ -17,7 +17,7 @@ import { onRequestPost as postScore } from '../../api/scores';
 import { CURRENT_SEASON_ID, RULESET_VERSION, REPLAY_FORMAT_VERSION } from './season';
 import { encodeRle, type InputSample } from '../../../src/core/rle';
 
-const SELF_ORIGIN = 'https://qixxx.example';
+const SELF_ORIGIN = 'https://zintori.example';
 const IP_HASH_KEY = 'merged-board-test-hmac-key';
 const HOUR_MS = 60 * 60 * 1000;
 

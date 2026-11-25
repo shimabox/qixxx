@@ -18,11 +18,11 @@ const PORT = process.env.AUDIT_DISABLED_API_PORT ?? '8790';
 const NPX = process.platform === 'win32' ? 'npx.cmd' : 'npx';
 const childEnv = { ...process.env, WRANGLER_SEND_METRICS: 'false' };
 
-const persistDir = fs.mkdtempSync(path.join(os.tmpdir(), 'qixxx-e2e-audit-disabled-d1-'));
+const persistDir = fs.mkdtempSync(path.join(os.tmpdir(), 'zintori-e2e-audit-disabled-d1-'));
 const removePersistDir = () => fs.rmSync(persistDir, { recursive: true, force: true });
 
 try {
-  execFileSync(NPX, ['wrangler', 'd1', 'migrations', 'apply', 'qixxx-scores', '--local', '--persist-to', persistDir], {
+  execFileSync(NPX, ['wrangler', 'd1', 'migrations', 'apply', 'zintori-scores', '--local', '--persist-to', persistDir], {
     cwd: REPO_ROOT,
     env: childEnv,
     input: 'y\n',

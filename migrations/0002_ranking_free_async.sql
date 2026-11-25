@@ -1,5 +1,5 @@
 -- Free-tier async-audit ranking. Applied the same way as migrations/0001_create_scores.sql: via
--- `wrangler d1 migrations apply qixxx-scores` — locally against wrangler's
+-- `wrangler d1 migrations apply zintori-scores` — locally against wrangler's
 -- local D1 emulation during local development, and against the real
 -- D1 database only after the deployment runbook's safeguards are complete (see
 -- docs/ranking-runbook.md). This migration is additive-only: no existing
