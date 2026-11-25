@@ -30,7 +30,7 @@ function tr<T extends Text>(en: T, ja: T): Message<T> {
 
 export const messages = {
   // --- Title -----------------------------------------------------------------
-  'title.heading': same('QIXXX'),
+  'title.heading': same('ZINTORI'),
   'title.hiScore': same((hiScore: number) => `HI SCORE: ${hiScore}`),
   'title.start': tr('PRESS ANY KEY OR TAP TO START', 'キーを押すかタップでスタート'),
   // The tag over the Title screen's demo playback: a label, English on both pages.

@@ -94,7 +94,7 @@ function renderCardHtml(record: ShareRecord): string {
     <div style="display:flex; flex-direction:column; width:${IMAGE_WIDTH}px; height:${IMAGE_HEIGHT}px; background:${COLOR_BACKGROUND}; font-family:'${FONT_FAMILY}'; padding:40px; box-sizing:border-box;">
       <div style="display:flex; flex-direction:column; flex:1; width:100%; border:6px solid ${COLOR_BORDER}; border-radius:16px; padding:56px; box-sizing:border-box; justify-content:space-between;">
         <div style="display:flex;">
-          <span style="color:${COLOR_BORDER}; font-size:64px;">QIXXX</span>
+          <span style="color:${COLOR_BORDER}; font-size:64px;">ZINTORI</span>
         </div>
         <div style="display:flex; flex-direction:column; width:${CONTENT_WIDTH}px;">
           ${statRow('SCORE', scoreText, COLOR_BORDER, true)}

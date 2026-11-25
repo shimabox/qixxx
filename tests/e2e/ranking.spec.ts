@@ -1938,7 +1938,7 @@ test.describe('replay STAGE CLEAR hold', () => {
     await exitButton(page).click();
     await page.clock.runFor(50);
     await expect(exitButton(page)).toBeHidden();
-    expect(await screenText(page)).toContain('QIXXX');
+    expect(await screenText(page)).toContain('ZINTORI');
     expect(await screenText(page)).not.toContain('CLEAR');
     expect(await page.evaluate(() => window.__game__?.session.getStatus())).toBe('title');
 

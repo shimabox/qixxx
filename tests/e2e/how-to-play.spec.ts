@@ -111,9 +111,9 @@ test.describe('the HOW TO PLAY button', () => {
         expect(intersects(how, ranking)).toBe(false);
         // Same build as RANKING.
         expect(Math.abs(how.height - ranking.height)).toBeLessThanOrEqual(1);
-        // Neither covers the title text (QIXXX, HI SCORE, the start line):
+        // Neither covers the title text (ZINTORI, HI SCORE, the start line):
         // not #screen's box, nor any line of its text.
-        await expect(page.locator('#screen')).toContainText('QIXXX');
+        await expect(page.locator('#screen')).toContainText('ZINTORI');
         const text = await page.evaluate(() => {
           const screen = document.getElementById('screen')!;
           const range = document.createRange();

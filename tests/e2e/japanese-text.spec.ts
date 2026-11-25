@@ -136,7 +136,7 @@ test.describe('in a Japanese browser', () => {
         await open(page);
         expect(await page.evaluate(() => document.documentElement.lang)).toBe('ja');
         const screen = page.locator('#screen');
-        await expect(screen).toContainText('QIXXX');
+        await expect(screen).toContainText('ZINTORI');
         await expect(screen).toContainText('HI SCORE: 0');
         await expect(page.locator('#screen-hint')).toHaveText(JA.start);
         expect(fontList(await page.locator('#screen-hint').evaluate((el) => getComputedStyle(el).fontFamily))).toEqual(JA_FONTS);
@@ -358,7 +358,7 @@ test.describe('in a Japanese browser', () => {
     const [popup] = await Promise.all([context.waitForEvent('page'), page.locator('#gameover-share-button').click()]);
     await popup.waitForURL(/^https:\/\/twitter\.com\/intent\/tweet/);
     const url = new URL(popup.url());
-    expect(url.searchParams.get('text')).toBe(`QIXXX で STAGE ${stage} / SCORE ${score.toLocaleString('en-US')} を記録！ #QIXXX`);
+    expect(url.searchParams.get('text')).toBe(`ZINTORI で STAGE ${stage} / SCORE ${score.toLocaleString('en-US')} を記録！ #ZINTORI`);
     expect(url.searchParams.get('url')).toBe('http://localhost:4173/s?id=e2e-test-id');
     expect(shares).toEqual([{ score, stage, hi }]);
     await popup.close();
@@ -367,7 +367,7 @@ test.describe('in a Japanese browser', () => {
   test('?lang=en shows English even in a Japanese browser', async ({ page }) => {
     await open(page, '?lang=en');
     expect(await page.evaluate(() => document.documentElement.lang)).toBe('en');
-    await expect(page.locator('#screen')).toHaveText('QIXXX\n\nHI SCORE: 0\n\nPRESS ANY KEY OR TAP TO START');
+    await expect(page.locator('#screen')).toHaveText('ZINTORI\n\nHI SCORE: 0\n\nPRESS ANY KEY OR TAP TO START');
     await expect(page.locator('#screen-hint')).toHaveCount(0);
   });
 });
@@ -384,6 +384,6 @@ test.describe('in an English browser', () => {
   test('no ?lang= stays English', async ({ page }) => {
     await open(page);
     expect(await page.evaluate(() => document.documentElement.lang)).toBe('en');
-    await expect(page.locator('#screen')).toHaveText('QIXXX\n\nHI SCORE: 0\n\nPRESS ANY KEY OR TAP TO START');
+    await expect(page.locator('#screen')).toHaveText('ZINTORI\n\nHI SCORE: 0\n\nPRESS ANY KEY OR TAP TO START');
   });
 });

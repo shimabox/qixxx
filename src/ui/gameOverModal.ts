@@ -103,7 +103,7 @@ function shareViewUrl(id: string): string {
 }
 
 function tweetIntentUrl(info: GameOverScoreInfo, id: string): string {
-  const text = `QIXXX で STAGE ${info.stage} / SCORE ${formatScoreWithCommas(info.score)} を記録！ #QIXXX`;
+  const text = `ZINTORI で STAGE ${info.stage} / SCORE ${formatScoreWithCommas(info.score)} を記録！ #ZINTORI`;
   const url = shareViewUrl(id);
   return `https://twitter.com/intent/tweet?text=${encodeURIComponent(text)}&url=${encodeURIComponent(url)}`;
 }

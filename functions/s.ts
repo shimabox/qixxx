@@ -17,7 +17,7 @@ function renderHtml(record: ShareRecord, origin: string, id: string): string {
   const gameUrl = `${origin}/`;
   const shareUrl = `${origin}/s?id=${encodeURIComponent(id)}`;
   const ogImageUrl = `${origin}/og?id=${encodeURIComponent(id)}`;
-  const title = `QIXXX — SCORE ${formatWithCommas(record.score)}`;
+  const title = `ZINTORI — SCORE ${formatWithCommas(record.score)}`;
   const description = `STAGE ${record.stage} / HI ${formatWithCommas(record.hi)}`;
 
   // score/stage/hi are guaranteed non-negative integers by share.ts's
@@ -46,7 +46,7 @@ function renderHtml(record: ShareRecord, origin: string, id: string): string {
 </script>
 </head>
 <body>
-  <p>Redirecting to <a href="${gameUrl}">QIXXX</a>&hellip;</p>
+  <p>Redirecting to <a href="${gameUrl}">ZINTORI</a>&hellip;</p>
 </body>
 </html>
 `;

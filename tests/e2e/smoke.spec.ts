@@ -51,7 +51,7 @@ test('loads and renders the field on a canvas', async ({ page }) => {
 test('advances from the Title screen to Playing on a key press', async ({ page }) => {
   await page.goto(APP_URL);
 
-  await expect(page.locator('#screen')).toContainText('QIXXX');
+  await expect(page.locator('#screen')).toContainText('ZINTORI');
   await expect
     .poll(() => page.evaluate(() => window.__game__?.session.getStatus()))
     .toBe('title');
