@@ -72,6 +72,7 @@ docs/
 ├── ranking-schema.md            # ランキングの D1 スキーマ
 ├── ranking-runbook.md           # ランキング運用手順書（削除・シーズン・ルール変更）
 ├── ranking-audit-runbook.md     # リプレイ監査の手順書
+├── rename-runbook.md            # 名前と公開 URL の切り替え手順書
 ├── ranking-cpu-measurement.md   # ランキング投稿の CPU 計測記録
 ├── perf-soak-baseline.md        # パフォーマンス計測記録
 ├── measurements/                # 計測のスクリプトと結果

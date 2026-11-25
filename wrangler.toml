@@ -20,7 +20,8 @@ pages_build_output_dir = "dist"
 #
 # Until the zintori-shares namespace is created, the id below is still the ID
 # of the earlier qixxx-shares namespace; it is replaced with the
-# zintori-shares namespace ID once that namespace exists.
+# zintori-shares namespace ID once that namespace exists (step 2 of
+# docs/rename-runbook.md).
 [[kv_namespaces]]
 binding = "SHARES"
 id = "6c911969b6e94e5d90ea71ca6ab529dd"
@@ -34,9 +35,9 @@ id = "6c911969b6e94e5d90ea71ca6ab529dd"
 #
 # Until the zintori-scores database is created, database_id below is still
 # the ID of the earlier qixxx-scores database; it is replaced with the
-# zintori-scores database ID once that database exists. While it is not
-# replaced, a `--remote` command run against zintori-scores reaches the
-# earlier qixxx-scores database.
+# zintori-scores database ID once that database exists (step 2 of
+# docs/rename-runbook.md). While it is not replaced, a `--remote` command
+# run against zintori-scores reaches the earlier qixxx-scores database.
 [[d1_databases]]
 binding = "DB"
 database_name = "zintori-scores"
