@@ -75,9 +75,9 @@ const CLOCK_START = new Date('2026-01-01T00:00:00Z');
 const FRAME_MS = 16;
 const TICK_MS = 1000 / 60;
 const GUARD_TICKS = 24; // RETRY_CONFIRM_GUARD_TICKS
-const LOG_KEY = 'qixxx.playLog';
-const DIFFICULTY_KEY = 'qixxx.difficulty';
-const HIGH_SCORE_KEY = 'qixxx.highScore';
+const LOG_KEY = 'zintori.playLog';
+const DIFFICULTY_KEY = 'zintori.difficulty';
+const HIGH_SCORE_KEY = 'zintori.highScore';
 const PROMPT_EN = 'TRY EASY MODE ON TITLE';
 const PROMPT_JA = 'タイトルで EASY を選べます';
 

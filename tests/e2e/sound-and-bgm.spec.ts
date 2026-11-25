@@ -68,7 +68,7 @@ async function pinNormalSeed(page: Page, seed: number): Promise<void> {
 }
 
 async function soundOn(page: Page): Promise<void> {
-  await page.addInitScript(() => localStorage.setItem('qixxx.muted', 'false'));
+  await page.addInitScript(() => localStorage.setItem('zintori.muted', 'false'));
 }
 
 async function failRankingCheck(page: Page): Promise<void> {
@@ -291,7 +291,7 @@ test.describe('the debug panel SOUND section', () => {
     expect(final).toBeGreaterThan(0);
     expect(await page.evaluate(() => (window as unknown as { __game__: GameHandle }).__game__.session.isRunTainted())).toBe(false);
     await page.clock.runFor(200);
-    expect(await page.evaluate(() => localStorage.getItem('qixxx.highScore'))).toBe(String(final));
+    expect(await page.evaluate(() => localStorage.getItem('zintori.highScore'))).toBe(String(final));
     expect(await page.evaluate(() => (window as unknown as { __game__: GameHandle }).__game__.getPlayLog().length)).toBe(1);
   });
 

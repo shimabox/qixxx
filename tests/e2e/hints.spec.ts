@@ -150,7 +150,7 @@ test.describe('the first play (en-US, 1280x800)', () => {
     expect(lastAge).toBeGreaterThanOrEqual(140);
     expect(lastAge).toBeLessThanOrEqual(149);
     expect(await hint(page)).toBeNull();
-    expect(await page.evaluate(() => JSON.parse(localStorage.getItem('qixxx.hintsSeen') ?? '[]'))).toEqual(
+    expect(await page.evaluate(() => JSON.parse(localStorage.getItem('zintori.hintsSeen') ?? '[]'))).toEqual(
       expect.arrayContaining(['draw', 'claimSide'])
     );
 
@@ -250,7 +250,7 @@ for (const locale of ['en-US', 'ja-JP'] as const) {
 
     test('reads the touch sentences and lights FAST, then SLOW, leaving the press colour alone', async ({ page }) => {
       await open(page);
-      await page.evaluate(() => localStorage.setItem('qixxx.hintsSeen', JSON.stringify(['claimSide', 'split', 'ember', 'blaze', 'igniter'])));
+      await page.evaluate(() => localStorage.setItem('zintori.hintsSeen', JSON.stringify(['claimSide', 'split', 'ember', 'blaze', 'igniter'])));
       await page.reload();
       await page.clock.runFor(100);
       await start(page);
@@ -317,7 +317,7 @@ test.describe('RESET HINTS (?debug)', () => {
   test('brings draw back on the next play', async ({ page }) => {
     await page.addInitScript((ids) => {
       if (sessionStorage.getItem('seeded') === null) {
-        localStorage.setItem('qixxx.hintsSeen', JSON.stringify(ids));
+        localStorage.setItem('zintori.hintsSeen', JSON.stringify(ids));
         sessionStorage.setItem('seeded', '1');
       }
     }, ALL_HINTS);
@@ -332,7 +332,7 @@ test.describe('RESET HINTS (?debug)', () => {
     await advanceUntil(page, async () => (await page.locator('#debug-badge').count()) > 0, 5_000, 100);
     if (!(await page.locator('#debug-panel').isVisible())) await page.locator('#debug-badge').click();
     await page.getByRole('button', { name: 'RESET HINTS' }).click();
-    expect(await page.evaluate(() => localStorage.getItem('qixxx.hintsSeen'))).toBeNull();
+    expect(await page.evaluate(() => localStorage.getItem('zintori.hintsSeen'))).toBeNull();
     await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
     await start(page);
     await page.clock.runFor(FRAME_MS * 2);
@@ -356,7 +356,7 @@ test.describe('the hints do not change the run', () => {
   ): Promise<{ checkpoints: string[]; hintsShown: string[]; claims: number; scoreRises: number; igniterSeen: boolean }> {
     // The seen hints are in place before the page loads.
     await page.addInitScript((ids) => {
-      if (ids.length > 0) localStorage.setItem('qixxx.hintsSeen', JSON.stringify(ids));
+      if (ids.length > 0) localStorage.setItem('zintori.hintsSeen', JSON.stringify(ids));
     }, seen);
     await open(page, `?seed=${SCRIPT_SEED}`);
     // Every live tick (hit-stopped ones included) goes through fx.tick():

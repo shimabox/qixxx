@@ -246,7 +246,7 @@ test.describe('non-#hud row width changing after the mode decision (P2 fix, 2026
     // 'false', and the bug only showed up going *from* the shorter "SOUND: ON"
     // label *to* the longer "SOUND: OFF" one (the direction that grows the
     // button and steals width from the HUD text).
-    await page.addInitScript(() => localStorage.setItem('qixxx.muted', 'false'));
+    await page.addInitScript(() => localStorage.setItem('zintori.muted', 'false'));
     await page.goto(APP_URL);
 
     const line1 = page.locator('#hud-line1');

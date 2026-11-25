@@ -341,7 +341,7 @@ test.describe('a hidden page', () => {
 });
 
 test('the draw tone stops while paused and comes back on resuming a held line', async ({ page }) => {
-  await page.addInitScript(() => localStorage.setItem('qixxx.muted', 'false'));
+  await page.addInitScript(() => localStorage.setItem('zintori.muted', 'false'));
   await open(page);
   await startRun(page);
   const tone = () => page.evaluate(() => (window as unknown as { __game__: Hook }).__game__.sfx.isDrawingToneActive());

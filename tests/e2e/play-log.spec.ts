@@ -1,6 +1,6 @@
 // The on-device play log (src/playLog/, src/storage/playLog.ts) and the debug
 // panel's PLAY LOG section (src/debug/panel.ts): which runs are kept in
-// localStorage's qixxx.playLog and with what, that keeping them changes
+// localStorage's zintori.playLog and with what, that keeping them changes
 // nothing about the run or the screen, and the panel's summary, EXPORT LOG
 // and CLEAR LOG. Everything runs on a faked page clock
 // (tests/e2e/support/fakeClock.ts), so budgets are game time.
@@ -42,7 +42,7 @@ const CLOCK_START = new Date('2026-01-01T00:00:00Z');
 const FRAME_MS = 16;
 const TICK_MS = 1000 / 60;
 const GUARD_TICKS = 24; // RETRY_CONFIRM_GUARD_TICKS
-const KEY = 'qixxx.playLog';
+const KEY = 'zintori.playLog';
 
 const status = (page: Page) => page.evaluate(() => window.__game__!.session.getStatus());
 const marker = (page: Page) => page.evaluate(() => window.__game__!.session.getGame().getMarker().getPosition());
@@ -76,7 +76,7 @@ async function pinNormalSeed(page: Page, seed: number): Promise<void> {
   }, seed);
 }
 
-/** Stores `value` under qixxx.playLog before the page's own scripts run. */
+/** Stores `value` under zintori.playLog before the page's own scripts run. */
 async function presetLog(page: Page, value: string): Promise<void> {
   await page.addInitScript(([key, raw]) => localStorage.setItem(key, raw), [KEY, value] as const);
 }

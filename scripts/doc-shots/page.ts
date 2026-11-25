@@ -67,10 +67,10 @@ export const ALL_HINTS = ['draw', 'claimSide', 'slow', 'split', 'ember', 'blaze'
 
 function initScript(setup: PageSetup): string {
   const storage: Record<string, string> = {};
-  if (setup.highScore !== null) storage['qixxx.highScore'] = String(setup.highScore);
-  if (setup.hintsSeen.length > 0) storage['qixxx.hintsSeen'] = JSON.stringify(setup.hintsSeen);
-  storage['qixxx.muted'] = setup.soundOn ? 'false' : 'true';
-  if (setup.difficulty !== undefined) storage['qixxx.difficulty'] = setup.difficulty;
+  if (setup.highScore !== null) storage['zintori.highScore'] = String(setup.highScore);
+  if (setup.hintsSeen.length > 0) storage['zintori.hintsSeen'] = JSON.stringify(setup.hintsSeen);
+  storage['zintori.muted'] = setup.soundOn ? 'false' : 'true';
+  if (setup.difficulty !== undefined) storage['zintori.difficulty'] = setup.difficulty;
   return `(() => {
     const seed = ${setup.seed};
     const real = crypto.getRandomValues.bind(crypto);

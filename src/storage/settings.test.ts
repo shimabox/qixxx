@@ -20,12 +20,12 @@ afterEach(() => {
 });
 
 describe('the Title screen difficulty setting', () => {
-  it('is NORMAL until a choice is saved, then reads back what was saved under qixxx.difficulty', () => {
+  it('is NORMAL until a choice is saved, then reads back what was saved under zintori.difficulty', () => {
     const storage = memoryStorage();
     vi.stubGlobal('localStorage', storage);
     expect(loadDifficulty()).toBe('normal');
     saveDifficulty('easy');
-    expect(storage.getItem('qixxx.difficulty')).toBe('easy');
+    expect(storage.getItem('zintori.difficulty')).toBe('easy');
     expect(loadDifficulty()).toBe('easy');
     saveDifficulty('normal');
     expect(loadDifficulty()).toBe('normal');
@@ -35,7 +35,7 @@ describe('the Title screen difficulty setting', () => {
     const storage = memoryStorage();
     vi.stubGlobal('localStorage', storage);
     for (const value of ['', 'EASY', 'hard', '1', 'null']) {
-      storage.setItem('qixxx.difficulty', value);
+      storage.setItem('zintori.difficulty', value);
       expect(loadDifficulty(), value).toBe('normal');
     }
   });

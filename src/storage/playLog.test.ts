@@ -47,7 +47,7 @@ function stored(storage: MemoryStorage): unknown {
 }
 
 describe('PlayLogStore', () => {
-  it('saves the runs under qixxx.playLog as { v: 1, runs } and reads them back in the order added', () => {
+  it('saves the runs under zintori.playLog as { v: 1, runs } and reads them back in the order added', () => {
     const storage = new MemoryStorage();
     const store = new PlayLogStore(() => storage);
     store.append(run(10));

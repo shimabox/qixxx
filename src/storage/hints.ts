@@ -5,7 +5,7 @@
 // be written never throws. It then starts with nothing seen, and the ids
 // marked seen during this page load are still remembered in memory, so a
 // hint is not repeated within one page load.
-export const HINTS_SEEN_STORAGE_KEY = 'qixxx.hintsSeen';
+export const HINTS_SEEN_STORAGE_KEY = 'zintori.hintsSeen';
 
 /** The parts of the Web Storage API this module uses. */
 export interface StorageLike {
