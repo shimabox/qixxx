@@ -1,6 +1,6 @@
-# QIXXX（キックス）
+# ZINTORI（ジントリ）
 
-[![PLAY NOW](https://img.shields.io/badge/%E2%96%B6_PLAY_NOW-qixxx.orukubami.sh-blue?style=flat-square)](https://qixxx.orukubami.sh/)
+[![PLAY NOW](https://img.shields.io/badge/%E2%96%B6_PLAY_NOW-zintori.orukubami.sh-blue?style=flat-square)](https://zintori.orukubami.sh/)
 [![X @shimabox](https://img.shields.io/badge/%40shimabox-000000?style=flat-square&logo=x&logoColor=white)](https://x.com/shimabox)
 
 線を引いて陣地を切り取り、占有率が目標に届けばステージクリア。ネオン風の陣取りアクションゲームです。  
@@ -19,13 +19,13 @@
 
 **➡️ 詳しいルールと遊び方: [遊び方ガイド](docs/how-to-play.md)**
 
-![タイトル画面。後ろでランキング上位のお手本リプレイ（左下に DEMO）が流れ、中央の QIXXX、HI SCORE: 18349、PRESS ANY KEY OR TAP TO START の下に HOW TO PLAY・RANKING・MODE: NORMAL のボタンが 1 行に並ぶ](docs/images/readme-title.png)
+![タイトル画面。後ろでランキング上位のお手本リプレイ（左下に DEMO）が流れ、中央の ZINTORI、HI SCORE: 18349、PRESS ANY KEY OR TAP TO START の下に HOW TO PLAY・RANKING・MODE: NORMAL のボタンが 1 行に並ぶ](docs/images/readme-title.png)
 
 ![X シェア時に生成されるスコアカード](docs/images/readme-share-card.png)
 
 ## 遊ぶ
 
-**🎮 ブラウザですぐ遊べます: https://qixxx.orukubami.sh/**
+**🎮 ブラウザですぐ遊べます: https://zintori.orukubami.sh/**
 
 ローカルで動かす場合:
 

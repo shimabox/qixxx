@@ -1,13 +1,13 @@
-# QIXXX 開発ガイド
+# ZINTORI 開発ガイド
 
-QIXXX を手元で開発するための情報（技術スタック、開発コマンド、文書用の画面写真の撮り直し、デバッグパネル、ディレクトリ構成）をまとめています。
+ZINTORI を手元で開発するための情報（技術スタック、開発コマンド、文書用の画面写真の撮り直し、デバッグパネル、ディレクトリ構成）をまとめています。
 
 ## 技術スタック
 
 - TypeScript (strict) + Canvas 2D — フレームワーク・ゲームエンジン不使用
 - Vite（開発・ビルド） / Vitest（ユニットテスト） / Playwright（E2E スモーク）
 - 効果音と BGM は Web Audio API による実行時生成（音源アセットなし）
-- ホスティングは Cloudflare Pages（qixxx.orukubami.sh）
+- ホスティングは Cloudflare Pages（zintori.orukubami.sh）
 - X シェアのスコアカードは Cloudflare Pages Functions + Workers KV + workers-og（Satori）でエッジ動的生成
 - スコアランキング（投稿・TOP 10・リプレイ）は Cloudflare Pages Functions + **Cloudflare D1** に保存。リプレイは投稿時の入力記録をクライアント側で再生
 

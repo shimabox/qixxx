@@ -240,10 +240,10 @@ DDL が直接保証する値域は少なく、`status`、スコア、ステー�
 
 ```sh
 # ローカル D1
-npx wrangler d1 migrations apply qixxx-scores --local
+npx wrangler d1 migrations apply zintori-scores --local
 
 # remote D1（対象アカウントとDBを確認してから実行）
-npx wrangler d1 migrations apply qixxx-scores --remote
+npx wrangler d1 migrations apply zintori-scores --remote
 ```
 
 コードより先に必要な migration を適用する。特にレート制限コードだけを先に配備すると、テーブル未作成のため投稿が fail-closed の500になる。
