@@ -364,8 +364,8 @@ git show origin/main:wrangler.toml
    npx wrangler d1 execute zintori-scores --remote --command "SELECT id, status, datetime(created_at/1000,'unixepoch') AS created FROM scores WHERE id = '<確認用の投稿の id>'"
    ```
 
-5. その 1 件がランキングの一覧に出る。
-6. GAME OVER の画面の **POST TO X** で X の投稿画面が開き（3 の投稿のあと、タイトルに戻る前に押す。戻ってしまったら、もう 1 回遊んで GAME OVER の画面で押す）、投稿の文が `ZINTORI で STAGE … / SCORE … を記録！ #ZINTORI`、URL が `<新しい pages.dev の URL>/s?id=…` になっている（投稿はしなくてよい）。その `id` で `<新しい pages.dev の URL>/og?id=<id>` を開くと、`ZINTORI` とスコアの入ったカードが出る。
+5. 投稿のフォームを閉じ、タイトルに戻る前に、GAME OVER の画面の **POST TO X** を押す。X の投稿画面が開き、投稿の文が `ZINTORI で STAGE … / SCORE … を記録！ #ZINTORI`、URL が `<新しい pages.dev の URL>/s?id=…` になっている（投稿はしなくてよい）。その `id` で `<新しい pages.dev の URL>/og?id=<id>` を開くと、`ZINTORI` とスコアの入ったカードが出る。
+6. タイトルに戻り、**RANKING** の一覧にその 1 件が出る。
 7. 確認用の投稿を残すか消すかを決める。消すときは [`docs/ranking-runbook.md`](./ranking-runbook.md) §2 の手順 2 の削除を、控えた `id` で行う。
 
 **確かめ方**: 4 の `status` が `verified`。2・5・6 のとおりに出る。
@@ -674,7 +674,7 @@ git show origin/main:wrangler.toml
 - 転送先: 動的な式で `concat("https://zintori.orukubami.sh", http.request.uri.path)`。クエリを保つ設定を有効にする。
 - 状態コード: `302`。
 
-**実行前に確認**: ルールの設定画面と書き方（対象のホストの指定、パスとクエリを保つ指定、302 の指定）、Pages のカスタムドメインにゾーンのリダイレクトルールが効くこと、302 の応答にブラウザが保存できる指定（`cache-control` の 0 より大きい `max-age`・`s-maxage`、先の時刻の `expires`）が付かないこと（Cloudflare の文書の「Single Redirects」）。
+**実行前に確認**: ルールの設定画面と書き方（対象のホストの指定、パスとクエリを保つ指定、302 の指定）、Pages のカスタムドメインにゾーンのリダイレクトルールが効くこと、302 の応答にブラウザが保存・再利用できる指定（`cache-control` の `max-age`・`s-maxage`・`stale-while-revalidate` など、先の時刻の `expires`）が付かないこと（Cloudflare の文書の「Single Redirects」）。
 
 **確かめ方**:
 
@@ -685,7 +685,7 @@ curl -sI "https://qixxx.orukubami.sh/"
 
 - 状態が `302`。
 - `location` が `https://zintori.orukubami.sh/s?id=redirect-check`、`https://zintori.orukubami.sh/`。
-- ブラウザが転送を保存できる指定がない。`cache-control` に 0 より大きい `max-age` や `s-maxage` がなく、先の時刻の `expires` もない（`cache-control` も `expires` もない、または `no-store`・`no-cache`・`max-age=0` なら合格）。短い `max-age`（60 秒など）でも合格にしない。保存されると、ルールを外したあともそのブラウザは新しいドメインへ向かう。
+- ブラウザが転送を保存できる指定がない。合格は、`cache-control` も `expires` もない応答か、`cache-control: no-store` の応答だけ。それ以外の指定（`max-age`・`s-maxage`、`stale-while-revalidate`・`stale-if-error`、先の時刻の `expires` など）がひとつでもあれば、値が短くても、`max-age=0` と組み合わさっていても合格にしない。保存されると、ルールを外したあともそのブラウザは新しいドメインへ向かう。
 
 **進まない条件**: 302 の応答に、ブラウザが保存できる指定が付いている。このときはルールを外し、保存させない設定にできるまで転送を始めない。
 
@@ -759,8 +759,9 @@ curl -s "https://zintori.orukubami.sh/s?id=<id>"
 **やること**（上から順に行い、行ったものに印を付ける）:
 
 - [ ] 新しい URL `https://zintori.orukubami.sh/` を、デスクトップとスマホのブラウザで開いて 1 回遊ぶ。
-- [ ] ランキングに 1 件投稿し、タイトル画面の **RANKING** の一覧を開く（確認用の投稿の扱いは手順 7 の 7 と同じ）。
-- [ ] GAME OVER の画面で **POST TO X** を押す（投稿はしなくてよい。タイトルに戻る前に押すので、上の一覧を開くより先に行ってよい）。投稿の文の URL の `id` で `https://zintori.orukubami.sh/og?id=<id>` を開く。
+- [ ] ランキングに 1 件投稿する（確認用の投稿の扱いは手順 7 の 7 と同じ）。
+- [ ] タイトルに戻る前に、GAME OVER の画面で **POST TO X** を押す（投稿はしなくてよい）。投稿の文の URL の `id` で `https://zintori.orukubami.sh/og?id=<id>` を開く。
+- [ ] タイトルに戻り、**RANKING** の一覧を開く。
 - [ ] 古い URL をパスとクエリ付きで開く（`curl -sI "https://qixxx.orukubami.sh/s?id=redirect-check"` とブラウザ）。
 - [ ] `https://zintori.orukubami.sh/s?id=適当な文字列` を開く。
 - [ ] ブラウザのタブのアイコンと、ホーム画面に追加したときのアイコンを見る。`curl -s https://zintori.orukubami.sh/` の `og:image` を見る。
@@ -930,7 +931,7 @@ curl -sI "https://qixxx.orukubami.sh/s?id=redirect-check"
 
 ### 手順 10 の転送のあと、手順 16 の前
 
-1. 転送のルールを外す前に、古いドメインがまだ古いプロジェクト `qixxx` に割り当てられていて（`qixxx` の **Custom domains** に `qixxx.orukubami.sh` がある）、古い版を配信できる（古いプロジェクトの `pages.dev` の URL が QIXXX の画面を出す）ことを確かめる。
+1. 転送のルールを外す前に、古いドメインがまだ古いプロジェクト `qixxx` に割り当てられていて（`qixxx` の **Custom domains** に `qixxx.orukubami.sh` がある）、古い版を配信できる（古いプロジェクトの `pages.dev` の URL が QIXXX の画面を出す）ことを確かめる。手順 11 で古いプロジェクトの `pages.dev` への到達を閉じてあるときは、`pages.dev` の URL の代わりに、`qixxx` の **Deployments** に成功した Production のデプロイが配信中として残っていることを画面で確かめる。
 2. そのうえで、手順 10 の転送のルールを外す（一時的な転送なのでブラウザに残らない）。
 3. **古いドメインでゲームが戻ったことを確かめる。** `curl -sI "https://qixxx.orukubami.sh/"` の状態が `200`（`302` でも `404` でも `5xx` でもない）で、ブラウザで `https://qixxx.orukubami.sh/` を開くとタイトル画面に `QIXXX` が出て遊べる。確かめられないときは、4 以降に進まず、転送のルールを元に戻して（新しい URL での公開を続けて）から原因を調べる。
 4. 切り替え後に新しい D1・KV に入ったランキングとシェアは、古い側にない。
