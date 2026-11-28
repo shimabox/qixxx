@@ -759,9 +759,10 @@ curl -s "https://zintori.orukubami.sh/s?id=<id>"
 **やること**（上から順に行い、行ったものに印を付ける）:
 
 - [ ] 新しい URL `https://zintori.orukubami.sh/` を、デスクトップとスマホのブラウザで開いて 1 回遊ぶ。
-- [ ] ランキングに 1 件投稿する（確認用の投稿の扱いは手順 7 の 7 と同じ）。
-- [ ] タイトルに戻る前に、GAME OVER の画面で **POST TO X** を押す（投稿はしなくてよい）。投稿の文の URL の `id` で `https://zintori.orukubami.sh/og?id=<id>` を開く。
-- [ ] タイトルに戻り、**RANKING** の一覧を開く。
+- [ ] ランキングに 1 件投稿し、`POST /api/scores` の応答の `id` を控える（手順 7 の 3 と同じ）。この時点では消さない。
+- [ ] 投稿のあと **OK** でフォームを閉じ、タイトルに戻る前に、GAME OVER の画面で **POST TO X** を押す（投稿はしなくてよい）。投稿の文の URL の `id` で `https://zintori.orukubami.sh/og?id=<id>` を開く。
+- [ ] タイトルに戻り、**RANKING** の一覧を開いて、その 1 件が出ることを見る。
+- [ ] 一覧に出たのを見たあとで、確認用の投稿を残すか消すかを決める（消すときは手順 7 の 7 と同じく、控えた `id` で行う）。
 - [ ] 古い URL をパスとクエリ付きで開く（`curl -sI "https://qixxx.orukubami.sh/s?id=redirect-check"` とブラウザ）。
 - [ ] `https://zintori.orukubami.sh/s?id=適当な文字列` を開く。
 - [ ] ブラウザのタブのアイコンと、ホーム画面に追加したときのアイコンを見る。`curl -s https://zintori.orukubami.sh/` の `og:image` を見る。
