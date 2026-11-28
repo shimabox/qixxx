@@ -357,7 +357,7 @@ git show origin/main:wrangler.toml
 
 1. 開いて遊べる。タイトル画面に `ZINTORI` が出る。
 2. **最初の投稿の前に**、タイトル画面の **RANKING** の一覧が空であることを確かめる。
-3. 1 件遊んで、ランキングに投稿する。ブラウザの開発者ツールの Network で `POST /api/scores` の応答を見て、`id` を控える。画面は `verified` なら「SUBMITTED.」、`pending` なら「SUBMITTED — PENDING VERIFICATION.」と出る（[`docs/ranking-audit-runbook.md`](./ranking-audit-runbook.md) §0.1.1）。POST の応答の `status` も同じ値を返す。
+3. 1 件遊んで、ランキングに投稿する。ブラウザの開発者ツールの Network で `POST /api/scores` の応答を見て、`id` を控える。画面は `verified` なら「SUBMITTED.」（日本語の表示では「投稿しました」）、`pending` なら「SUBMITTED — PENDING VERIFICATION.」（「投稿しました（検証待ち）」）と出る（[`docs/ranking-audit-runbook.md`](./ranking-audit-runbook.md) §0.1.1）。POST の応答の `status` も同じ値を返す。
 4. その行の `status` を D1 で見る。手順 2 で新しい ID を入れた `wrangler.toml`（改名のブランチか main）から流す。最新の 1 行を見る書き方は使わない（ほかの投稿が入ると別の行を読むため）。
 
    ```sh
@@ -365,7 +365,7 @@ git show origin/main:wrangler.toml
    ```
 
 5. その 1 件がランキングの一覧に出る。
-6. GAME OVER の画面の **POST TO X** で X の投稿画面が開き、投稿の文が `ZINTORI で STAGE … / SCORE … を記録！ #ZINTORI`、URL が `<新しい pages.dev の URL>/s?id=…` になっている（投稿はしなくてよい）。その `id` で `<新しい pages.dev の URL>/og?id=<id>` を開くと、`ZINTORI` とスコアの入ったカードが出る。
+6. GAME OVER の画面の **POST TO X** で X の投稿画面が開き（3 の投稿のあと、タイトルに戻る前に押す。戻ってしまったら、もう 1 回遊んで GAME OVER の画面で押す）、投稿の文が `ZINTORI で STAGE … / SCORE … を記録！ #ZINTORI`、URL が `<新しい pages.dev の URL>/s?id=…` になっている（投稿はしなくてよい）。その `id` で `<新しい pages.dev の URL>/og?id=<id>` を開くと、`ZINTORI` とスコアの入ったカードが出る。
 7. 確認用の投稿を残すか消すかを決める。消すときは [`docs/ranking-runbook.md`](./ranking-runbook.md) §2 の手順 2 の削除を、控えた `id` で行う。
 
 **確かめ方**: 4 の `status` が `verified`。2・5・6 のとおりに出る。
@@ -652,7 +652,7 @@ git show origin/main:wrangler.toml
 
 **確かめ方**: `https://zintori.orukubami.sh/` が開き、タイトル画面に `ZINTORI` が出る。
 
-**戻し方**: カスタムドメインを外す。新しいドメインから投稿を受け付け始めているので、止めるときは [新しい側の投稿の受け付けを止める](#新しい側の投稿の受け付けを止める) も行う。
+**戻し方**: [新しい側の投稿の受け付けを止める](#新しい側の投稿の受け付けを止める) に従う（新しいドメインから投稿を受け付け始めているため）。カスタムドメインを外すのは、その節のとおり、対象の URL を控えたあとにする。
 
 ---
 
@@ -674,7 +674,7 @@ git show origin/main:wrangler.toml
 - 転送先: 動的な式で `concat("https://zintori.orukubami.sh", http.request.uri.path)`。クエリを保つ設定を有効にする。
 - 状態コード: `302`。
 
-**実行前に確認**: ルールの設定画面と書き方（対象のホストの指定、パスとクエリを保つ指定、302 の指定）、Pages のカスタムドメインにゾーンのリダイレクトルールが効くこと、302 の応答に長いキャッシュの指定が付かないこと（Cloudflare の文書の「Single Redirects」）。
+**実行前に確認**: ルールの設定画面と書き方（対象のホストの指定、パスとクエリを保つ指定、302 の指定）、Pages のカスタムドメインにゾーンのリダイレクトルールが効くこと、302 の応答にブラウザが保存できる指定（`cache-control` の 0 より大きい `max-age`・`s-maxage`、先の時刻の `expires`）が付かないこと（Cloudflare の文書の「Single Redirects」）。
 
 **確かめ方**:
 
@@ -685,7 +685,9 @@ curl -sI "https://qixxx.orukubami.sh/"
 
 - 状態が `302`。
 - `location` が `https://zintori.orukubami.sh/s?id=redirect-check`、`https://zintori.orukubami.sh/`。
-- `cache-control` に長い `max-age` が付いていない。
+- ブラウザが転送を保存できる指定がない。`cache-control` に 0 より大きい `max-age` や `s-maxage` がなく、先の時刻の `expires` もない（`cache-control` も `expires` もない、または `no-store`・`no-cache`・`max-age=0` なら合格）。短い `max-age`（60 秒など）でも合格にしない。保存されると、ルールを外したあともそのブラウザは新しいドメインへ向かう。
+
+**進まない条件**: 302 の応答に、ブラウザが保存できる指定が付いている。このときはルールを外し、保存させない設定にできるまで転送を始めない。
 
 これで、古いドメインからの新しいシェアの書き込みは止まる。続けて手順 11 を行う。
 
@@ -758,7 +760,7 @@ curl -s "https://zintori.orukubami.sh/s?id=<id>"
 
 - [ ] 新しい URL `https://zintori.orukubami.sh/` を、デスクトップとスマホのブラウザで開いて 1 回遊ぶ。
 - [ ] ランキングに 1 件投稿し、タイトル画面の **RANKING** の一覧を開く（確認用の投稿の扱いは手順 7 の 7 と同じ）。
-- [ ] GAME OVER の画面で **POST TO X** を押す（投稿はしなくてよい）。投稿の文の URL の `id` で `https://zintori.orukubami.sh/og?id=<id>` を開く。
+- [ ] GAME OVER の画面で **POST TO X** を押す（投稿はしなくてよい。タイトルに戻る前に押すので、上の一覧を開くより先に行ってよい）。投稿の文の URL の `id` で `https://zintori.orukubami.sh/og?id=<id>` を開く。
 - [ ] 古い URL をパスとクエリ付きで開く（`curl -sI "https://qixxx.orukubami.sh/s?id=redirect-check"` とブラウザ）。
 - [ ] `https://zintori.orukubami.sh/s?id=適当な文字列` を開く。
 - [ ] ブラウザのタブのアイコンと、ホーム画面に追加したときのアイコンを見る。`curl -s https://zintori.orukubami.sh/` の `og:image` を見る。
@@ -929,9 +931,10 @@ curl -sI "https://qixxx.orukubami.sh/s?id=redirect-check"
 ### 手順 10 の転送のあと、手順 16 の前
 
 1. 転送のルールを外す前に、古いドメインがまだ古いプロジェクト `qixxx` に割り当てられていて（`qixxx` の **Custom domains** に `qixxx.orukubami.sh` がある）、古い版を配信できる（古いプロジェクトの `pages.dev` の URL が QIXXX の画面を出す）ことを確かめる。
-2. そのうえで、手順 10 の転送のルールを外す（一時的な転送なのでブラウザに残らない）。`curl -sI "https://qixxx.orukubami.sh/"` が `302` を返さなくなったことを確かめる。
-3. 切り替え後に新しい D1・KV に入ったランキングとシェアは、古い側にない。
-4. 新しい側を止める場合の順番は、上の「手順 6 のあと、手順 10 の転送の前」と同じ（新しいプロジェクトの自動のデプロイを止め、投稿の受け付けを止めてから revert する）。投稿の受け付けは、古いドメインの転送を外したあとに止める。
+2. そのうえで、手順 10 の転送のルールを外す（一時的な転送なのでブラウザに残らない）。
+3. **古いドメインでゲームが戻ったことを確かめる。** `curl -sI "https://qixxx.orukubami.sh/"` の状態が `200`（`302` でも `404` でも `5xx` でもない）で、ブラウザで `https://qixxx.orukubami.sh/` を開くとタイトル画面に `QIXXX` が出て遊べる。確かめられないときは、4 以降に進まず、転送のルールを元に戻して（新しい URL での公開を続けて）から原因を調べる。
+4. 切り替え後に新しい D1・KV に入ったランキングとシェアは、古い側にない。
+5. 新しい側を止める場合の順番は、上の「手順 6 のあと、手順 10 の転送の前」と同じ（新しいプロジェクトの自動のデプロイを止め、投稿の受け付けを止めてから revert する）。投稿の受け付けは、3 で古いドメインのゲームが戻ったことを確かめたあとに止める。
 
 ### 手順 16 のあと
 
@@ -947,7 +950,9 @@ curl -sI "https://qixxx.orukubami.sh/s?id=redirect-check"
 | --- | --- |
 | 手順 6〜8 | 新しいプロジェクトの `pages.dev` の URL のすべて（代表、デプロイごと、枝の別名） |
 | 手順 9 以降 | 上に加えて、新しいドメイン `zintori.orukubami.sh` |
-| 手順 10 以降 | 上と同じ。古いドメインの転送を外したあとに止める |
+| 手順 10 以降 | 上と同じ。古いドメインの転送を外し、古いドメインでゲームが戻ったことを確かめたあとに止める |
+
+**止める前に、対象の URL をすべて控える**（手元のメモ）。新しいプロジェクトの代表の `pages.dev` の URL、`zintori` の **Deployments** の一覧に出るデプロイごとの URL と枝の別名の URL、割り当て済みなら新しいドメイン `https://zintori.orukubami.sh`。ドメインの割り当てを外したり、プロジェクトを消したりしたあとでは、画面から挙げられなくなる。控える前に止め方を行わない。
 
 **止め方の候補**（**実行前に確認**: Cloudflare Pages の文書で、プロジェクトの全体に効くこと）:
 
@@ -957,7 +962,7 @@ curl -sI "https://qixxx.orukubami.sh/s?id=redirect-check"
 
 **確かめ方**:
 
-1. **対象の URL をすべて挙げる。** 新しいプロジェクトの代表の `pages.dev` の URL、`zintori` の **Deployments** の一覧に出るデプロイごとの URL と枝の別名の URL、割り当て済みなら新しいドメイン `https://zintori.orukubami.sh`。
+1. **止める前に控えた URL の一覧を使う。** 止めたあとの画面から挙げ直さない（外したドメインや、消したプロジェクトのデプロイごとの URL が一覧から落ちるため）。止める前に割り当てていたなら、外したあとの新しいドメイン `https://zintori.orukubami.sh` も対象に入れる。
 2. **止めたあとに、それぞれの URL について `POST /share` と `POST /api/scores` の両方を流す**（`<URL>` は末尾の `/` なし。`Origin` を同じ URL にして、アプリの Origin の確かめを通す形にする）。
 
    ```sh
@@ -988,6 +993,7 @@ curl -sI "https://qixxx.orukubami.sh/s?id=redirect-check"
 | 3 | 古いプロジェクトの自動のデプロイが止まったと確かめられない | 手順 5 のマージに進まない |
 | 6 | 新しいデプロイの `DB` の D1 の ID と `SHARES` の KV の ID の両方が、手順 2 で控えた値と一致すると確かめられない | 手順 7 にも手順 9 にも進まない |
 | 7 | 確認用の投稿が `verified` で保存されたと確かめられない（`pending` など） | 手順 9 に進まない。環境変数を直してデプロイし直す |
+| 10 | 302 の応答に、ブラウザが保存できる指定が付いている | ルールを外す。保存させない設定にできるまで転送を始めない |
 | 11・16 | シェアの記録の写しがキーごとの基準を満たさない | 古い KV を消さない |
 
 ---
@@ -1009,7 +1015,7 @@ curl -sI "https://qixxx.orukubami.sh/s?id=redirect-check"
 | 8 | 一覧の各項目に `name` と `expiration` が出ること、件数が画面と合うこと（ページ送りはリモートでは wrangler が全ページを取る。コードで確かめてある） | 手順 8 の最初の一覧、画面の件数 |
 | 8 | KV が受け付ける有効期限の最短 | Cloudflare の文書（KV の Expiring keys） |
 | 8 | 写しのスクリプトの動き（`--local` の一覧は 1,000 件まで） | 手元の KV（`--local --persist-to <一時ディレクトリ>`）で一度試す |
-| 10 | リダイレクトルールの設定画面と書き方（ホストの指定、パスとクエリを保つ指定、302）、Pages のカスタムドメインに効くこと、302 にキャッシュの指定が付かないこと | Cloudflare の文書（Single Redirects） |
+| 10 | リダイレクトルールの設定画面と書き方（ホストの指定、パスとクエリを保つ指定、302）、Pages のカスタムドメインに効くこと、302 にブラウザが保存できる指定が付かないこと | Cloudflare の文書（Single Redirects） |
 | 11 | 古いプロジェクトの `pages.dev` への到達を閉じる方法（閉じられなくても進んでよい） | Cloudflare Pages の文書 |
 | 16 | 古いホストの DNS を、Pages に頼らないプロキシ付きの記録にする書き方（候補は `AAAA` の `100::`）と、Pages のカスタムドメインの記録を書き換えてよいか | Cloudflare の文書（転送だけを行うホストの DNS） |
 | 16 | `wrangler.toml` にない名前の D1 を名前で指定して書き出せること | `npx wrangler d1 export --help` |
