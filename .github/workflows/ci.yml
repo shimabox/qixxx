@@ -39,9 +39,13 @@ jobs:
       - name: Build
         run: npm run build
 
+  # On pushes to main and on pull requests into main. A push to a PR's branch
+  # starts both a push run and a pull_request run; only the pull_request one
+  # runs E2E, so it never runs twice for the same commit. Retargeting an open
+  # PR to main runs it from the next push.
   e2e:
     needs: check
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    if: (github.event_name == 'push' && github.ref == 'refs/heads/main') || (github.event_name == 'pull_request' && github.base_ref == 'main')
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
