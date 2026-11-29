@@ -13,10 +13,10 @@ jobs:
   check:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Set up Node
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: 20
           cache: npm
@@ -55,10 +55,10 @@ jobs:
       matrix:
         shard: [1, 2, 3, 4]
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Set up Node
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: 20
           cache: npm
@@ -76,10 +76,10 @@ jobs:
       # (trace: 'retain-on-failure'); without this step it is discarded with
       # the runner, leaving a CI-only failure impossible to diagnose. Open one
       # with `npx playwright show-trace <trace.zip>`. One artifact per shard:
-      # upload-artifact@v4 refuses a second artifact with the same name.
+      # upload-artifact refuses a second artifact with the same name.
       - name: Upload Playwright traces of failed tests
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: playwright-test-results-${{ matrix.shard }}
           path: test-results/
