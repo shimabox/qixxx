@@ -775,7 +775,7 @@ curl -s "https://zintori.orukubami.sh/s?id=<id>"
 - [ ] POST TO X で X の投稿画面が開き、投稿の文が `ZINTORI で STAGE … / SCORE … を記録！ #ZINTORI`、URL が `https://zintori.orukubami.sh/s?id=…`、カードに `ZINTORI` が出る。
 - [ ] 古い URL（パスとクエリ付き）が新しい URL へ転送される。
 - [ ] `https://zintori.orukubami.sh/s?id=適当な文字列` が 404 になる（[`docs/cloudflare-setup.md`](./cloudflare-setup.md) §5）。
-- [ ] ブラウザのタブのアイコン、ホーム画面のアイコン（「Z」）、`index.html` の OG 画像が新しい（`curl -s https://zintori.orukubami.sh/` の `og:image` が `og-image.png?v=080`）。
+- [ ] ブラウザのタブのアイコン、ホーム画面のアイコン（緑の枠の中を Z の形の線が走り、線の先に白いひし形がある絵）、`index.html` の OG 画像が新しい（`curl -s https://zintori.orukubami.sh/` の `og:image` が `og-image.png?v=080`）。
 - [ ] Web Analytics に新しいドメインの計測が出る。
 
 **戻し方**: 確かめただけ。合わない項目があれば、その手順に戻る。
