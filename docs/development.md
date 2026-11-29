@@ -1,6 +1,6 @@
 # ZINTORI 開発ガイド
 
-ZINTORI を手元で開発するための情報（技術スタック、開発コマンド、文書用の画面写真の撮り直し、デバッグパネル、ディレクトリ構成）をまとめています。
+ZINTORI を手元で開発するための情報（技術スタック、開発コマンド、文書用の画面写真の撮り直し、アイコンと OG 画像の差し替え、デバッグパネル、ディレクトリ構成）をまとめています。
 
 ## 技術スタック
 
@@ -30,6 +30,12 @@ npm run docs:shots # 文書用スクリーンショット（docs/images/）の�
 ## 文書用の画面写真の撮り直し
 
 `docs/images/` の画面写真（`readme-share-card.png` を除く）は `npm run docs:shots` で撮り直せます。ビルドしてローカルで配信し、偽装した時計と作りもののランキングで毎回同じ画面を撮ります（`npm run docs:shots -- hud wisp` のように名前を渡すとその画像だけ）。今の画像は macOS の Playwright Chromium で撮っています。画面が変わったら流し直してください。
+
+## アイコンと OG 画像の差し替え
+
+`public/` の `favicon.svg`、`apple-touch-icon.png`、`og-image.png` のどれかを差し替えたら、`index.html` の 3 つの URL に付けている版の印（`?v=081` の数字）を、3 つそろえて上げます。印を上げないと、古い絵を覚えているブラウザや SNS が、タブ、ホーム画面への追加、URL を貼ったときのカードで古い絵を使い続けます。
+
+`apple-touch-icon.png` は `favicon.svg` を 180×180 に描き出したものです（`rsvg-convert -w 180 -h 180 public/favicon.svg -o public/apple-touch-icon.png`）。すでにホーム画面に追加されたアイコンは、印を上げても置き換わりません（追加し直すと新しい絵になります）。
 
 ## デバッグパネル
 
