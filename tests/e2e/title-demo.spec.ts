@@ -2,12 +2,13 @@
 // replayed silently behind the title text. GET /api/ranking and
 // /api/ranking/{id}/replay are mocked (as in tests/e2e/ranking.spec.ts) and
 // the page runs on a faked, paused clock, so every wait is game time.
-import { test, expect, type Page, type Route } from '@playwright/test';
+import { test, expect, type Browser, type Page, type Route } from '@playwright/test';
 import { GameSession } from '../../src/core/session';
 import { decodeRleToSamples, encodeRle, type InputSample } from '../../src/core/rle';
 import { RULESET_VERSION, REPLAY_FORMAT_VERSION } from '../../src/config';
 import { advanceUntil, loseAllLivesToIgniter } from './support/fakeClock';
 import { installFakeAudio } from './support/fakeAudio';
+import { expectFieldFitsGameRoot } from './support/fieldLayout';
 
 const APP_URL = 'http://localhost:4173/';
 const CLOCK_START = new Date('2026-01-01T00:00:00Z');
@@ -627,26 +628,46 @@ test.describe('title demo', () => {
 // The DEMO tag sits inside the field's box, in its bottom-left corner, clear
 // of the title text and the Title menu (its row and its three buttons), on
 // every supported shape; the field and the HUD lines keep
-// the layout they have without the demo.
-const LAYOUTS = [
-  { viewport: { width: 1280, height: 800 }, hasTouch: false, field: { width: 1021, height: 766, left: 129.5, top: 34 } },
-  { viewport: { width: 390, height: 844 }, hasTouch: true, field: { width: 390, height: 292, left: 0, top: 190 } },
-  { viewport: { width: 844, height: 390 }, hasTouch: true, field: { width: 380, height: 285, left: 232, top: 82.5 } },
-  { viewport: { width: 667, height: 375 }, hasTouch: true, field: { width: 203, height: 152, left: 232, top: 132.5 } },
+// the layout they have without the demo. With the demo up, the field is the
+// largest 4:3 box that fits below the HUD row, centered
+// (tests/e2e/support/fieldLayout.ts), and the Japanese page has the same box
+// as the English one. `smallField` marks the shapes whose field must fall on
+// each side of the tag's 200px font-size threshold, so both sizes are checked.
+const LAYOUTS: Array<{ viewport: { width: number; height: number }; hasTouch: boolean; smallField?: boolean }> = [
+  { viewport: { width: 1280, height: 800 }, hasTouch: false, smallField: false },
+  { viewport: { width: 390, height: 844 }, hasTouch: true },
+  { viewport: { width: 844, height: 390 }, hasTouch: true },
+  { viewport: { width: 667, height: 375 }, hasTouch: true, smallField: true },
 ];
+
+/** Opens Title in a new context with the demo's board and replays mocked, and waits for the demo. */
+async function openDemo(browser: Browser, c: (typeof LAYOUTS)[number], locale: string) {
+  const context = await browser.newContext({ locale, viewport: c.viewport, hasTouch: c.hasTouch });
+  const page = await context.newPage();
+  await mockBoard(page, fullBoard());
+  await mockReplays(page);
+  await open(page);
+  const fieldBefore = await fieldBox(page);
+  const modeBefore = await hudMode(page);
+  await waitForDemo(page);
+  await page.clock.runFor(FRAME_MS * 2);
+  return { context, page, fieldBefore, modeBefore };
+}
+
 for (const c of LAYOUTS) {
   for (const locale of ['en-US', 'ja-JP']) {
     test(`the DEMO tag at ${c.viewport.width}x${c.viewport.height} (${locale}) stays on the field, clear of the title text and the Title menu`, async ({ browser }) => {
-      const context = await browser.newContext({ locale, viewport: c.viewport, hasTouch: c.hasTouch });
-      const page = await context.newPage();
-      await mockBoard(page, fullBoard());
-      await mockReplays(page);
-      await open(page);
-      const modeBefore = await hudMode(page);
-      await waitForDemo(page);
-      await page.clock.runFor(FRAME_MS * 2);
-      expect(await fieldBox(page)).toEqual(c.field);
+      const { context, page, fieldBefore, modeBefore } = await openDemo(browser, c, locale);
+      const field = await expectFieldFitsGameRoot(page, { position: true });
+      expect(field).toEqual(fieldBefore);
       expect(await hudMode(page)).toEqual(modeBefore);
+      if (c.smallField !== undefined) expect(field.height < 200).toBe(c.smallField);
+      if (locale !== 'en-US') {
+        // The same box as on the English page with the demo up, on the same machine.
+        const en = await openDemo(browser, c, 'en-US');
+        expect(field).toEqual(await fieldBox(en.page));
+        await en.context.close();
+      }
       const boxes = await page.evaluate(() => {
         const r = (id: string) => {
           const b = document.getElementById(id)!.getBoundingClientRect();
@@ -672,7 +693,7 @@ for (const c of LAYOUTS) {
       // In the bottom-left corner.
       expect(boxes.label.left - boxes.field.left).toBeLessThan(20);
       expect(boxes.field.bottom - boxes.label.bottom).toBeLessThan(20);
-      expect(boxes.fontSize).toBe(c.field.height < 200 ? '10px' : '12px');
+      expect(boxes.fontSize).toBe(field.height < 200 ? '10px' : '12px');
       for (const [name, other] of Object.entries(boxes.others)) {
         const overlaps =
           boxes.label.left < other.right && other.left < boxes.label.right && boxes.label.top < other.bottom && other.top < boxes.label.bottom;

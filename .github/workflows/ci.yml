@@ -39,10 +39,21 @@ jobs:
       - name: Build
         run: npm run build
 
+  # On pushes to main and on pull requests into main. A push to a PR's branch
+  # starts both a push run and a pull_request run; only the pull_request one
+  # runs E2E, so it never runs twice for the same commit. Retargeting an open
+  # PR to main runs it from the next push.
   e2e:
     needs: check
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    if: (github.event_name == 'push' && github.ref == 'refs/heads/main') || (github.event_name == 'pull_request' && github.base_ref == 'main')
     runs-on: ubuntu-latest
+    # The suite split four ways across separate runners, each still on one
+    # worker (playwright.config.ts) and with its own Vite and API server.
+    # fail-fast is off so one failing shard does not hide the others' results.
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
     steps:
       - uses: actions/checkout@v4
 
@@ -59,17 +70,18 @@ jobs:
         run: npx playwright install --with-deps chromium
 
       - name: E2E tests
-        run: npm run e2e
+        run: npm run e2e -- --shard=${{ matrix.shard }}/4
 
       # playwright.config.ts keeps a trace for every failed test
       # (trace: 'retain-on-failure'); without this step it is discarded with
       # the runner, leaving a CI-only failure impossible to diagnose. Open one
-      # with `npx playwright show-trace <trace.zip>`.
+      # with `npx playwright show-trace <trace.zip>`. One artifact per shard:
+      # upload-artifact@v4 refuses a second artifact with the same name.
       - name: Upload Playwright traces of failed tests
         if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: playwright-test-results
+          name: playwright-test-results-${{ matrix.shard }}
           path: test-results/
           retention-days: 7
           if-no-files-found: ignore

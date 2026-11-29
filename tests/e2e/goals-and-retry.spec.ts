@@ -5,6 +5,7 @@
 // (tests/e2e/support/fakeClock.ts), so budgets are game time.
 import { test, expect, type Page } from '@playwright/test';
 import { advanceToSubmissionPanel, advanceUntil, finishGameOverResult, loseAllLivesToIgniter } from './support/fakeClock';
+import { expectFieldFitsGameRoot } from './support/fieldLayout';
 
 interface Point {
   x: number;
@@ -118,13 +119,14 @@ async function layout(page: Page) {
   });
 }
 
-// The field's on-screen size before this change (measured on the base
-// commit with the same viewports).
+// The shapes the field is checked at. The goals add nothing to the HUD row's
+// layout height, so the field stays the largest 4:3 box that fits below it
+// (tests/e2e/support/fieldLayout.ts).
 const FIELD_SIZES = [
-  { name: '1280x800', viewport: { width: 1280, height: 800 }, hasTouch: false, field: { width: 1021, height: 766 } },
-  { name: '390x844 touch', viewport: { width: 390, height: 844 }, hasTouch: true, field: { width: 390, height: 292 } },
-  { name: '667x375 touch', viewport: { width: 667, height: 375 }, hasTouch: true, field: { width: 203, height: 152 } },
-  { name: '667x375', viewport: { width: 667, height: 375 }, hasTouch: false, field: { width: 420, height: 315 } },
+  { name: '1280x800', viewport: { width: 1280, height: 800 }, hasTouch: false },
+  { name: '390x844 touch', viewport: { width: 390, height: 844 }, hasTouch: true },
+  { name: '667x375 touch', viewport: { width: 667, height: 375 }, hasTouch: true },
+  { name: '667x375', viewport: { width: 667, height: 375 }, hasTouch: false },
 ];
 
 for (const c of FIELD_SIZES) {
@@ -134,8 +136,8 @@ for (const c of FIELD_SIZES) {
     test('the field keeps its size; the HUD and the gauge stay on screen and off the field', async ({ page }) => {
       await open(page);
       await start(page);
+      await expectFieldFitsGameRoot(page, { position: true });
       const l = await layout(page);
-      expect({ width: l.canvas.width, height: l.canvas.height }).toEqual(c.field);
       expect(l.clipped).toBe(false);
       expect(l.text).toContain('0%/65% 65% LEFT');
       expect(l.text).toContain('◆◆◆');
