@@ -24,7 +24,7 @@ afterEach(() => {
 });
 
 function wrangler(dir: string, ...extra: string[]): void {
-  execFileSync(process.platform === 'win32' ? 'npx.cmd' : 'npx', ['wrangler', 'd1', 'execute', 'qixxx-scores', '--local', '--persist-to', dir, ...extra], {
+  execFileSync(process.platform === 'win32' ? 'npx.cmd' : 'npx', ['wrangler', 'd1', 'execute', 'zintori-scores', '--local', '--persist-to', dir, ...extra], {
     cwd: REPO_ROOT,
     stdio: 'pipe',
   });
@@ -53,7 +53,7 @@ const COLLIDING_B = 2522981067;
 const SEEDS = [0, 1, 9, 10, 1264, 65535, 4294967295, COLLIDING_A];
 
 function setupWithPriorMigrations(): string {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'qixxx-migration-0005-test-d1-'));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'zintori-migration-0005-test-d1-'));
   for (const file of PRIOR_MIGRATIONS) wrangler(dir, `--file=migrations/${file}`);
   return dir;
 }

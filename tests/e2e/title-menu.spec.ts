@@ -526,7 +526,7 @@ test.describe('the row follows the title text', () => {
       await page.locator('#gameover-back-button').click();
       await page.clock.runFor(100);
       expect(await status(page)).toBe('title');
-      await expect(page.locator('#screen')).toContainText('QIXXX');
+      await expect(page.locator('#screen')).toContainText('ZINTORI');
       const l = await titleLayout(page);
       expect(actualPlacement(l)).toBe('under-text');
       expect(Math.abs(l.menu!.top - l.screen.bottom - TITLE_MENU_GAP_PX)).toBeLessThanOrEqual(1);

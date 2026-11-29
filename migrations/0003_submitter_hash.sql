@@ -1,5 +1,5 @@
 -- pending self-replacement / browser ownership. Applied the same way as the earlier migrations: via
--- `wrangler d1 migrations apply qixxx-scores` — locally against wrangler's
+-- `wrangler d1 migrations apply zintori-scores` — locally against wrangler's
 -- local D1 emulation during development, against the real D1 database only
 -- once the runbook's stop point is cleared (docs/ranking-audit-runbook.md).
 -- Additive-only: no existing column is dropped or renamed, so it is safe on

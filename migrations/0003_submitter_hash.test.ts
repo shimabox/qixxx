@@ -28,7 +28,7 @@ afterEach(() => {
 });
 
 function wrangler(dir: string, ...extra: string[]): void {
-  execFileSync(process.platform === 'win32' ? 'npx.cmd' : 'npx', ['wrangler', 'd1', 'execute', 'qixxx-scores', '--local', '--persist-to', dir, ...extra], {
+  execFileSync(process.platform === 'win32' ? 'npx.cmd' : 'npx', ['wrangler', 'd1', 'execute', 'zintori-scores', '--local', '--persist-to', dir, ...extra], {
     cwd: REPO_ROOT,
     stdio: 'pipe',
   });
@@ -36,7 +36,7 @@ function wrangler(dir: string, ...extra: string[]): void {
 
 describe('migrations/0003_submitter_hash.sql (real local D1)', () => {
   it('adds a nullable submitter_hash that pre-existing rows come out of the migration with as NULL, and indexes the delete-candidate lookup', async () => {
-    persistDir = fs.mkdtempSync(path.join(os.tmpdir(), 'qixxx-migration-0003-test-d1-'));
+    persistDir = fs.mkdtempSync(path.join(os.tmpdir(), 'zintori-migration-0003-test-d1-'));
     wrangler(persistDir, '--file=migrations/0001_create_scores.sql');
     wrangler(persistDir, '--file=migrations/0002_ranking_free_async.sql');
 

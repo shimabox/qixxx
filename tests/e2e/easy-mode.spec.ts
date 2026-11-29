@@ -75,9 +75,9 @@ const CLOCK_START = new Date('2026-01-01T00:00:00Z');
 const FRAME_MS = 16;
 const TICK_MS = 1000 / 60;
 const GUARD_TICKS = 24; // RETRY_CONFIRM_GUARD_TICKS
-const LOG_KEY = 'qixxx.playLog';
-const DIFFICULTY_KEY = 'qixxx.difficulty';
-const HIGH_SCORE_KEY = 'qixxx.highScore';
+const LOG_KEY = 'zintori.playLog';
+const DIFFICULTY_KEY = 'zintori.difficulty';
+const HIGH_SCORE_KEY = 'zintori.highScore';
 const PROMPT_EN = 'TRY EASY MODE ON TITLE';
 const PROMPT_JA = 'タイトルで EASY を選べます';
 
@@ -1005,7 +1005,7 @@ test.describe('what an EASY run is kept out of', () => {
     await popup.waitForURL(/^https:\/\/twitter\.com\/intent\/tweet/);
     expect(bodies).toEqual([pressed]);
     expect(new URL(popup.url()).searchParams.get('text')).toBe(
-      `QIXXX で STAGE ${pressed.stage} / SCORE ${pressed.score.toLocaleString('en-US')} を記録！ #QIXXX`
+      `ZINTORI で STAGE ${pressed.stage} / SCORE ${pressed.score.toLocaleString('en-US')} を記録！ #ZINTORI`
     );
     await popup.close();
     // The EASY run's GAME OVER is left as it is: no POST TO X.
@@ -1113,7 +1113,7 @@ test.describe('a debug-tuned run never reaches the stored best', () => {
     expect(bodies).toEqual([{ score: run.score, stage: run.stage, hi: run.score }]);
     expect(validateSharePayload(bodies[0])).toEqual({ kind: 'ok', value: bodies[0] });
     expect(new URL(popup.url()).searchParams.get('text')).toBe(
-      `QIXXX で STAGE ${run.stage} / SCORE ${run.score.toLocaleString('en-US')} を記録！ #QIXXX`
+      `ZINTORI で STAGE ${run.stage} / SCORE ${run.score.toLocaleString('en-US')} を記録！ #ZINTORI`
     );
     await popup.close();
     // Sending leaves the bests alone.

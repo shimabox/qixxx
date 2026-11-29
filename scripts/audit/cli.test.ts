@@ -104,7 +104,7 @@ describe('scripts/audit/cli.ts (the entrypoint as a process)', () => {
         'initThrow',
         [
           "export const unused = 1;",
-          "throw new Error('invariant violated: connect ECONNREFUSED 10.1.2.3:5432 /Users/someone/qixxx/secret.sqlite');",
+          "throw new Error('invariant violated: connect ECONNREFUSED 10.1.2.3:5432 /Users/someone/zintori/secret.sqlite');",
           '',
         ].join('\n')
       );
@@ -148,7 +148,7 @@ describe('scripts/audit/cli.ts (the entrypoint as a process)', () => {
           'export const unused = 1;',
           'const hostile = {',
           '  get name(): string {',
-          "    throw new Error('getter blew up: /Users/someone/qixxx/secret.sqlite');",
+          "    throw new Error('getter blew up: /Users/someone/zintori/secret.sqlite');",
           '  },',
           '  get message(): string {',
           "    throw new Error('message getter blew up too');",

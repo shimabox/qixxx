@@ -3,7 +3,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import { onRequestGet } from '../s';
 
-const ORIGIN = 'https://qixxx.example';
+const ORIGIN = 'https://zintori.example';
 const VALID_ID = '0123456789abcdef0123456789abcdef';
 
 function makeEnv(records: Record<string, string> = {}) {

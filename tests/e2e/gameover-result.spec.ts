@@ -55,7 +55,7 @@ async function pinNormalSeed(page: Page, seed: number): Promise<void> {
 }
 
 async function soundOn(page: Page): Promise<void> {
-  await page.addInitScript(() => localStorage.setItem('qixxx.muted', 'false'));
+  await page.addInitScript(() => localStorage.setItem('zintori.muted', 'false'));
 }
 
 /** GET /api/ranking fails: no submission panel opens over the modal. */
@@ -186,7 +186,7 @@ test.describe('GAME OVER result', () => {
   test('a best not beaten: the distance to it, no NEW RECORD and no fanfare', async ({ page }) => {
     await failRankingCheck(page);
     await soundOn(page);
-    await page.addInitScript(() => localStorage.setItem('qixxx.highScore', '999999'));
+    await page.addInitScript(() => localStorage.setItem('zintori.highScore', '999999'));
     await pinNormalSeed(page, 1);
     await open(page);
     await start(page);
@@ -292,7 +292,7 @@ for (const c of LAYOUTS) {
 
       test('stays on screen, its lines and buttons never overlapping', async ({ page }) => {
         await failRankingCheck(page);
-        await page.addInitScript(() => localStorage.setItem('qixxx.highScore', '999999'));
+        await page.addInitScript(() => localStorage.setItem('zintori.highScore', '999999'));
         await pinNormalSeed(page, 1);
         await open(page, `?lang=${lang}`);
         await start(page);

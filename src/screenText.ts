@@ -17,7 +17,7 @@ export function screenTextString(text: ScreenText): string {
   return text.body + text.hint;
 }
 
-/** The Title screen: `QIXXX`, the high score, and the start prompt. */
+/** The Title screen: `ZINTORI`, the high score, and the start prompt. */
 export function titleScreenText(hiScore: number): ScreenText {
   return { body: `${t('title.heading')}\n\n${t('title.hiScore', hiScore)}\n\n`, hint: t('title.start') };
 }

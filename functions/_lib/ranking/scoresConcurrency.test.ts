@@ -12,7 +12,7 @@ import { onRequestPost } from '../../api/scores';
 import { RULESET_VERSION, REPLAY_FORMAT_VERSION } from './season';
 import { encodeRle, type InputSample } from '../../../src/core/rle';
 
-const SELF_ORIGIN = 'https://qixxx.example';
+const SELF_ORIGIN = 'https://zintori.example';
 const IP_HASH_KEY = 'concurrency-test-hmac-key';
 
 function rleBase64For(seed: number): string {

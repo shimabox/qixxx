@@ -815,7 +815,7 @@ let gameOverModalShown = false;
 
 // SEEDED RUNS. `explicitSeedParam` is read once at init() from `?seed=`;
 // when present the whole page load runs as `runMode === 'seeded'` — see
-// runMode.ts's module comment for exactly what that gates (qixxx.highScore
+// runMode.ts's module comment for exactly what that gates (zintori.highScore
 // write suppression, the HUD's `SEED <n>` prefix). `runMode` and
 // `seededRunSeed` are therefore fixed for the entire page load (set once in
 // init(), never reassigned afterward): GameSession's own internal reset
@@ -2187,7 +2187,7 @@ function updateLive(): void {
     renderer.spawnEmberDespawnEffect(position);
   }
 
-  // Persistence: only a 'normal' run may write qixxx.highScore (runMode.ts's
+  // Persistence: only a 'normal' run may write zintori.highScore (runMode.ts's
   // shouldPersistHighScore()) — a 'seeded' run still *reads* it for display
   // (see updateHud()'s `hi` value), just never persists to it, since its
   // board isn't the standard one. Skips the write entirely while any debug

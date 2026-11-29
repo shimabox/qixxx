@@ -111,9 +111,9 @@ test.describe('the HOW TO PLAY button', () => {
         expect(intersects(how, ranking)).toBe(false);
         // Same build as RANKING.
         expect(Math.abs(how.height - ranking.height)).toBeLessThanOrEqual(1);
-        // Neither covers the title text (QIXXX, HI SCORE, the start line):
+        // Neither covers the title text (ZINTORI, HI SCORE, the start line):
         // not #screen's box, nor any line of its text.
-        await expect(page.locator('#screen')).toContainText('QIXXX');
+        await expect(page.locator('#screen')).toContainText('ZINTORI');
         const text = await page.evaluate(() => {
           const screen = document.getElementById('screen')!;
           const range = document.createRange();
@@ -510,7 +510,7 @@ test.describe('replay viewing', () => {
       })
     );
     await open(page);
-    expect(await page.evaluate(() => localStorage.getItem('qixxx.hintsSeen'))).toBeNull();
+    expect(await page.evaluate(() => localStorage.getItem('zintori.hintsSeen'))).toBeNull();
     await page.locator('#ranking-button').click();
     await page.getByRole('button', { name: 'REPLAY' }).click();
     await advanceUntil(page, async () => page.getByRole('button', { name: 'EXIT' }).isVisible(), 5_000, FRAME_MS);
@@ -521,7 +521,7 @@ test.describe('replay viewing', () => {
       expect(await page.evaluate(() => window.__game__!.getHint())).toBeNull();
       expect(await page.evaluate(() => window.__game__!.getHintMarks())).toBeNull();
     }
-    expect(await page.evaluate(() => localStorage.getItem('qixxx.hintsSeen'))).toBeNull();
+    expect(await page.evaluate(() => localStorage.getItem('zintori.hintsSeen'))).toBeNull();
     await page.getByRole('button', { name: 'EXIT' }).click();
     await page.clock.runFor(100);
     await expect(page.locator('#how-to-play-button')).toBeVisible();

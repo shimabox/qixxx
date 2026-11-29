@@ -51,7 +51,7 @@ test('loads and renders the field on a canvas', async ({ page }) => {
 test('advances from the Title screen to Playing on a key press', async ({ page }) => {
   await page.goto(APP_URL);
 
-  await expect(page.locator('#screen')).toContainText('QIXXX');
+  await expect(page.locator('#screen')).toContainText('ZINTORI');
   await expect
     .poll(() => page.evaluate(() => window.__game__?.session.getStatus()))
     .toBe('title');
@@ -65,7 +65,7 @@ test('advances from the Title screen to Playing on a key press', async ({ page }
 });
 
 test('the sound toggle releases focus so the next Enter confirms without unmuting', async ({ page }) => {
-  await page.addInitScript(() => localStorage.setItem('qixxx.muted', 'false'));
+  await page.addInitScript(() => localStorage.setItem('zintori.muted', 'false'));
   await page.goto(APP_URL);
 
   const muteButton = page.locator('#mute-button');
@@ -82,7 +82,7 @@ test('the sound toggle releases focus so the next Enter confirms without unmutin
     .poll(() => page.evaluate(() => window.__game__?.session.getStatus()))
     .toBe('playing');
   await expect(muteButton).toHaveText('SOUND: OFF');
-  expect(await page.evaluate(() => localStorage.getItem('qixxx.muted'))).toBe('true');
+  expect(await page.evaluate(() => localStorage.getItem('zintori.muted'))).toBe('true');
 });
 
 test('claims an area via a scripted movement sequence, increasing occupancy from 0%', async ({ page }) => {

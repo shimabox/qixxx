@@ -32,7 +32,7 @@ export const SUBMITTER_TOKEN_PATTERN = /^[0-9a-f]{32}$/;
 export const SUBMITTER_TOKEN_BYTES = 16;
 
 /** localStorage key. Namespaced so it can never collide with the high-score key this game already keeps. */
-export const SUBMITTER_TOKEN_STORAGE_KEY = 'qixxx:ranking:submitterToken';
+export const SUBMITTER_TOKEN_STORAGE_KEY = 'zintori:ranking:submitterToken';
 
 /** The one bit of localStorage this module uses — narrowed to a parameter so the generator/persistence logic is testable in vitest's `node` environment, which has no localStorage at all. */
 export interface TokenStorage {

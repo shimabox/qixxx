@@ -165,8 +165,8 @@ async function open(
 ): Promise<void> {
   await installFakeAudio(page);
   await page.addInitScript((easy: boolean) => {
-    localStorage.setItem('qixxx.muted', 'false');
-    if (easy) localStorage.setItem('qixxx.difficulty', 'easy');
+    localStorage.setItem('zintori.muted', 'false');
+    if (easy) localStorage.setItem('zintori.difficulty', 'easy');
   }, options.easy ?? false);
   await page.clock.install({ time: CLOCK_START });
   await page.goto(`${APP_URL}?seed=${options.seed ?? SEED}`);

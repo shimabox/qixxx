@@ -14,12 +14,12 @@ import { t } from './i18n';
 import type { Difficulty } from './core/difficulty';
 
 /**
- * - 'normal': an ordinary, unseeded run. Reads/writes `qixxx.highScore` normally.
- * - 'seeded': a `?seed=<n>` run. Reads (but never writes) `qixxx.highScore`.
+ * - 'normal': an ordinary, unseeded run. Reads/writes `zintori.highScore` normally.
+ * - 'seeded': a `?seed=<n>` run. Reads (but never writes) `zintori.highScore`.
  */
 export type RunMode = 'normal' | 'seeded';
 
-/** Whether `qixxx.highScore` may be *written* for a run in this mode. Reading/displaying it is always fine regardless of mode (main.ts calls session.getHighScore() directly). */
+/** Whether `zintori.highScore` may be *written* for a run in this mode. Reading/displaying it is always fine regardless of mode (main.ts calls session.getHighScore() directly). */
 export function shouldPersistHighScore(mode: RunMode): boolean {
   return mode === 'normal';
 }

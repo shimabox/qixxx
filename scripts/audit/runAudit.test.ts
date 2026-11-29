@@ -820,7 +820,7 @@ describe.each(AUDIT_D1_BIND_MODES)('runAudit (real local D1, %s binds)', (bindMo
       const verifyPendingEntryModule = await import('../../functions/_lib/ranking/verifyPendingEntry');
       class D1ConnectionError extends Error {
         constructor() {
-          super('connect ECONNREFUSED 10.1.2.3:5432 db=qixxx-scores token=abcdef0123456789abcdef0123456789\nsecond line of the message');
+          super('connect ECONNREFUSED 10.1.2.3:5432 db=zintori-scores token=abcdef0123456789abcdef0123456789\nsecond line of the message');
           this.name = 'D1ConnectionError';
         }
       }

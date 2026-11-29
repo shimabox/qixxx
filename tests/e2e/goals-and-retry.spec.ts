@@ -496,7 +496,7 @@ test.describe('NEW RECORD only for a beaten best that may be saved', () => {
 
   test('a normal run that does not beat the best it started from does not show it', async ({ page }) => {
     await failRankingCheck(page);
-    await page.addInitScript(() => localStorage.setItem('qixxx.highScore', '999999'));
+    await page.addInitScript(() => localStorage.setItem('zintori.highScore', '999999'));
     await pinNormalSeed(page, 1);
     await open(page);
     await start(page);

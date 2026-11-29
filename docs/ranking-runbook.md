@@ -59,16 +59,16 @@
 
    ```sh
    # 本番(--remote 必須。付け忘れるとローカルだけに適用され、本番は空のまま)
-   npx wrangler d1 migrations apply qixxx-scores --remote
+   npx wrangler d1 migrations apply zintori-scores --remote
 
    # ローカル(開発用)
-   npx wrangler d1 migrations apply qixxx-scores --local
+   npx wrangler d1 migrations apply zintori-scores --local
    ```
 
    適用後、本番に実際にテーブルができたことを確認する:
 
    ```sh
-   npx wrangler d1 execute qixxx-scores --remote --command \
+   npx wrangler d1 execute zintori-scores --remote --command \
      "SELECT name FROM sqlite_master WHERE type='table' AND name='scores';"
    ```
 
@@ -116,7 +116,7 @@ grep -n 'RULESET_VERSION' src/config.ts
 以下の `<CURRENT_SEASON_ID>` / `<RULESET_VERSION>` は手順0の実際の値に置き換える。
 
 ```sh
-npx wrangler d1 execute qixxx-scores --remote --command \
+npx wrangler d1 execute zintori-scores --remote --command \
   "SELECT rank_seq, id, score, stage, name, x_handle, datetime(created_at/1000,'unixepoch') AS created
    FROM scores
    WHERE season_id = <CURRENT_SEASON_ID> AND ruleset_version = <RULESET_VERSION>
@@ -130,7 +130,7 @@ npx wrangler d1 execute qixxx-scores --remote --command \
 `id` はシーズンに関係なく一意なので、こちらは絞り込み不要):
 
 ```sh
-npx wrangler d1 execute qixxx-scores --remote --command \
+npx wrangler d1 execute zintori-scores --remote --command \
   "DELETE FROM scores WHERE id = '<公開ID>';"
 ```
 
@@ -145,7 +145,7 @@ npx wrangler d1 execute qixxx-scores --remote --command \
 - 名前だけを消したい(記録は残したい)場合は `UPDATE` を使う:
 
   ```sh
-  npx wrangler d1 execute qixxx-scores --remote --command \
+  npx wrangler d1 execute zintori-scores --remote --command \
     "UPDATE scores SET name = '(removed)', x_handle = NULL WHERE id = '<公開ID>';"
   ```
 

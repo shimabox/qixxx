@@ -50,7 +50,7 @@ class Harness {
 
   constructor(seen: HintId[] = [], storage: StorageLike | null = null) {
     const backing = storage ?? this.storage;
-    if (seen.length > 0) backing.setItem('qixxx.hintsSeen', JSON.stringify(seen));
+    if (seen.length > 0) backing.setItem('zintori.hintsSeen', JSON.stringify(seen));
     this.store = new HintSeenStore(() => backing);
     this.director = new HintDirector<Ember>(this.store);
   }

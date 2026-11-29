@@ -481,7 +481,7 @@ test.describe('ranking browsing is a Title-screen-only affordance', () => {
   });
 
   test('pressing Enter on the focused sound toggle toggles sound without starting a run', async ({ page }) => {
-    await page.addInitScript(() => localStorage.setItem('qixxx.muted', 'false'));
+    await page.addInitScript(() => localStorage.setItem('zintori.muted', 'false'));
     await page.goto(APP_URL);
 
     const muteButton = page.locator('#mute-button');
@@ -1017,7 +1017,7 @@ test.describe('name-input submission flow', () => {
 
     const firstToken = tokensSeen[0];
     expect(firstToken).toMatch(/^[0-9a-f]{32}$/); // 16 crypto-random bytes, lowercase hex
-    const storedToken = await page.evaluate(() => localStorage.getItem('qixxx:ranking:submitterToken'));
+    const storedToken = await page.evaluate(() => localStorage.getItem('zintori:ranking:submitterToken'));
     expect(storedToken).toBe(firstToken);
     expect(pending).toHaveLength(CAP); // the queue is now full
 
@@ -1025,7 +1025,7 @@ test.describe('name-input submission flow', () => {
     // The faked clock stays installed across the reload.
     await page.reload();
     await page.clock.runFor(100);
-    expect(await page.evaluate(() => localStorage.getItem('qixxx:ranking:submitterToken'))).toBe(firstToken);
+    expect(await page.evaluate(() => localStorage.getItem('zintori:ranking:submitterToken'))).toBe(firstToken);
 
     // --- Run 2, attempt 1: my pending row outscores this run, so nothing is
     // replaceable and the server says 429. The old build hid SUBMIT here. ---
@@ -1294,7 +1294,7 @@ test.describe('replay viewing', () => {
     });
 
     await page.goto(APP_URL);
-    const highScoreBefore = await page.evaluate(() => localStorage.getItem('qixxx.highScore'));
+    const highScoreBefore = await page.evaluate(() => localStorage.getItem('zintori.highScore'));
 
     await page.locator('#ranking-button').click();
     await page.getByRole('button', { name: 'REPLAY' }).click();
@@ -1353,7 +1353,7 @@ test.describe('replay viewing', () => {
     await expect(page.getByText('X handles are self-reported')).toBeVisible();
 
     expect(scoresPostCount).toBe(0); // no persistence/POST side effects during replay viewing
-    const highScoreAfter = await page.evaluate(() => localStorage.getItem('qixxx.highScore'));
+    const highScoreAfter = await page.evaluate(() => localStorage.getItem('zintori.highScore'));
     expect(highScoreAfter).toBe(highScoreBefore);
   });
 
@@ -1938,7 +1938,7 @@ test.describe('replay STAGE CLEAR hold', () => {
     await exitButton(page).click();
     await page.clock.runFor(50);
     await expect(exitButton(page)).toBeHidden();
-    expect(await screenText(page)).toContain('QIXXX');
+    expect(await screenText(page)).toContain('ZINTORI');
     expect(await screenText(page)).not.toContain('CLEAR');
     expect(await page.evaluate(() => window.__game__?.session.getStatus())).toBe('title');
 

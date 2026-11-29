@@ -22,7 +22,7 @@ afterEach(() => {
 });
 
 function execSql(dir: string, fileRelPath: string): void {
-  execFileSync(process.platform === 'win32' ? 'npx.cmd' : 'npx', ['wrangler', 'd1', 'execute', 'qixxx-scores', '--local', '--persist-to', dir, `--file=${fileRelPath}`], {
+  execFileSync(process.platform === 'win32' ? 'npx.cmd' : 'npx', ['wrangler', 'd1', 'execute', 'zintori-scores', '--local', '--persist-to', dir, `--file=${fileRelPath}`], {
     cwd: REPO_ROOT,
     stdio: 'pipe',
   });
@@ -30,7 +30,7 @@ function execSql(dir: string, fileRelPath: string): void {
 
 describe('migrations/0002_ranking_free_async.sql (real local D1)', () => {
   it('backfills a pre-existing (0001-only) row as status=verified, and provisions the audit_lock initial row so the first acquire succeeds', async () => {
-    persistDir = fs.mkdtempSync(path.join(os.tmpdir(), 'qixxx-migration-test-d1-'));
+    persistDir = fs.mkdtempSync(path.join(os.tmpdir(), 'zintori-migration-test-d1-'));
     execSql(persistDir, 'migrations/0001_create_scores.sql');
 
     // A "legacy" row — exactly the shape the pre-async-audit, synchronous-
@@ -43,7 +43,7 @@ describe('migrations/0002_ranking_free_async.sql (real local D1)', () => {
         'wrangler',
         'd1',
         'execute',
-        'qixxx-scores',
+        'zintori-scores',
         '--local',
         '--persist-to',
         persistDir,

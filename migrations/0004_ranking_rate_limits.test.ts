@@ -15,7 +15,7 @@ afterEach(() => {
 });
 
 function wrangler(dir: string, ...extra: string[]): void {
-  execFileSync(process.platform === 'win32' ? 'npx.cmd' : 'npx', ['wrangler', 'd1', 'execute', 'qixxx-scores', '--local', '--persist-to', dir, ...extra], {
+  execFileSync(process.platform === 'win32' ? 'npx.cmd' : 'npx', ['wrangler', 'd1', 'execute', 'zintori-scores', '--local', '--persist-to', dir, ...extra], {
     cwd: REPO_ROOT,
     stdio: 'pipe',
   });
@@ -23,7 +23,7 @@ function wrangler(dir: string, ...extra: string[]): void {
 
 describe('migrations/0004_ranking_rate_limits.sql (real local D1)', () => {
   it('adds the rate-limit schema without changing existing scores', async () => {
-    persistDir = fs.mkdtempSync(path.join(os.tmpdir(), 'qixxx-migration-0004-test-d1-'));
+    persistDir = fs.mkdtempSync(path.join(os.tmpdir(), 'zintori-migration-0004-test-d1-'));
     for (const migration of ['0001_create_scores.sql', '0002_ranking_free_async.sql', '0003_submitter_hash.sql']) {
       wrangler(persistDir, `--file=migrations/${migration}`);
     }

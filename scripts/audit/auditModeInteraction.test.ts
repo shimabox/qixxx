@@ -28,7 +28,7 @@ import { GameSession } from '../../src/core/session';
 import { encodeRle, type InputSample } from '../../src/core/rle';
 
 const RUNBOOK_PATH = fileURLToPath(new URL('../../docs/ranking-audit-runbook.md', import.meta.url));
-const SELF_ORIGIN = 'https://qixxx.example';
+const SELF_ORIGIN = 'https://zintori.example';
 const IP_HASH_KEY = 'audit-mode-interaction-test-hmac-key';
 const TOKEN = 'aaaaaaaabbbbbbbbccccccccdddddddd';
 

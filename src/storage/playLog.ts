@@ -19,7 +19,7 @@ import {
 } from '../playLog/record';
 import type { StorageLike } from './hints';
 
-export const PLAY_LOG_STORAGE_KEY = 'qixxx.playLog';
+export const PLAY_LOG_STORAGE_KEY = 'zintori.playLog';
 
 function defaultStorage(): StorageLike {
   return localStorage;

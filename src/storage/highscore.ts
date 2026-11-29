@@ -8,7 +8,7 @@
 // non-browser test runner without a localStorage global, etc.) and a
 // persistence failure should never crash the game — it should just silently
 // no-op (docs/plan.md §3.9: localStorage only, best-effort, no server).
-const HIGH_SCORE_STORAGE_KEY = 'qixxx.highScore';
+const HIGH_SCORE_STORAGE_KEY = 'zintori.highScore';
 
 /** Reads the persisted high score, or 0 if none is stored / storage is unavailable. */
 export function loadHighScore(): number {

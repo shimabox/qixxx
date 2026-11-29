@@ -1,5 +1,5 @@
 -- One ranking row per EFFECTIVE seed. Applied the same way as the earlier
--- migrations: via `wrangler d1 migrations apply qixxx-scores` — locally
+-- migrations: via `wrangler d1 migrations apply zintori-scores` — locally
 -- against wrangler's local D1 emulation during development, against the real
 -- D1 database only after the pre-check in docs/ranking-audit-runbook.md §2.2.
 -- Additive-only: no column or index is dropped or renamed.

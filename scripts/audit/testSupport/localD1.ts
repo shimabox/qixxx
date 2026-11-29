@@ -56,8 +56,8 @@ export function auditDatabaseWithBindMode(db: D1Database, mode: AuditD1BindMode)
  * database).
  */
 export async function createTestD1(): Promise<TestD1> {
-  const persistDir = fs.mkdtempSync(path.join(os.tmpdir(), 'qixxx-audit-test-d1-'));
-  execFileSync(process.platform === 'win32' ? 'npx.cmd' : 'npx', ['wrangler', 'd1', 'migrations', 'apply', 'qixxx-scores', '--local', '--persist-to', persistDir], {
+  const persistDir = fs.mkdtempSync(path.join(os.tmpdir(), 'zintori-audit-test-d1-'));
+  execFileSync(process.platform === 'win32' ? 'npx.cmd' : 'npx', ['wrangler', 'd1', 'migrations', 'apply', 'zintori-scores', '--local', '--persist-to', persistDir], {
     cwd: REPO_ROOT,
     stdio: 'pipe',
     input: 'y\n',

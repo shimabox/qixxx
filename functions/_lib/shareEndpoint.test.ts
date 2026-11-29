@@ -6,7 +6,7 @@ import { onRequestPost, MAX_BODY_BYTES } from '../share';
 import { RATE_LIMIT_MAX_REQUESTS } from './kv';
 import { computeIpHash } from './ranking/ipHash';
 
-const SELF_ORIGIN = 'https://qixxx.example';
+const SELF_ORIGIN = 'https://zintori.example';
 const IP_HASH_KEY = 'test-hmac-key-do-not-use-in-prod';
 const IP = '203.0.113.1';
 

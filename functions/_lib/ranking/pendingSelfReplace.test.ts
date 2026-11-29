@@ -51,7 +51,7 @@ const MODE_VARIANTS: [string, ModeVariant][] = [
 /** The variant the currently running describe block was instantiated for — set in its beforeAll; tests in a file run one at a time. */
 let activeMode: ModeVariant = MODE_VARIANTS[0][1];
 
-const SELF_ORIGIN = 'https://qixxx.example';
+const SELF_ORIGIN = 'https://zintori.example';
 const IP_HASH_KEY = 'self-replace-test-hmac-key';
 
 /** This browser. */

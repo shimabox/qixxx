@@ -27,7 +27,7 @@ const throwing: StorageLike = {
 };
 
 describe('HintSeenStore', () => {
-  it('saves the seen ids as a JSON array under qixxx.hintsSeen and reads them back', () => {
+  it('saves the seen ids as a JSON array under zintori.hintsSeen and reads them back', () => {
     const storage = new MemoryStorage();
     const store = new HintSeenStore(() => storage);
     expect(store.has('draw')).toBe(false);

@@ -190,7 +190,7 @@ D1 操作の前に解決して batch の両文に同じ値を使う。監査な�
 
 ```sh
 # 1. マイグレーション適用(ローカル D1。0001 が未適用なら両方適用される)
-npx wrangler d1 migrations apply qixxx-scores --local
+npx wrangler d1 migrations apply zintori-scores --local
 
 # 2. ip_hash 鍵の用意(POST ハンドラ・監査コマンド両方が起動時に必須チェックする)
 cp .dev.vars.example .dev.vars   # 値は開発用なら何でもよい(HMAC 鍵として不透明に扱われる)
@@ -325,15 +325,15 @@ housekeeping が失敗してもスコア監査は続行するが、固定され�
 
 ```sh
 # local
-npx wrangler d1 execute qixxx-scores --local --command \
+npx wrangler d1 execute zintori-scores --local --command \
   "SELECT COUNT(*) AS rows, MIN(updated_at) AS oldest_updated_at FROM ranking_rate_limits"
-npx wrangler d1 execute qixxx-scores --local --command \
+npx wrangler d1 execute zintori-scores --local --command \
   "DELETE FROM ranking_rate_limits WHERE updated_at < unixepoch() - 86400"
 
 # remote（対象アカウント・DB を確認してから実行）
-npx wrangler d1 execute qixxx-scores --remote --command \
+npx wrangler d1 execute zintori-scores --remote --command \
   "SELECT COUNT(*) AS rows, MIN(updated_at) AS oldest_updated_at FROM ranking_rate_limits"
-npx wrangler d1 execute qixxx-scores --remote --command \
+npx wrangler d1 execute zintori-scores --remote --command \
   "DELETE FROM ranking_rate_limits WHERE updated_at < unixepoch() - 86400"
 ```
 
@@ -360,7 +360,7 @@ SQL 内の FNV-1a でバックフィルしてから UNIQUE インデックスを
 運用者判断、通常は `rank_seq` の小さい方)。
 
 ```bash
-wrangler d1 execute qixxx-scores --remote --command "
+wrangler d1 execute zintori-scores --remote --command "
 WITH RECURSIVE fnv(rank_seq, s, i, h) AS (
   SELECT rank_seq, CAST(seed AS TEXT) || ':1', 1, 2166136261 FROM scores
   UNION ALL
@@ -416,7 +416,7 @@ API token は対象 account の D1 Write/Edit のみに絞る。これより広�
 Account Settings、Zone 権限を要求される場合は launchd を有効にせず、権限と接続先を確認する。
 
 launchd は毎時 2, 7, 12, …, 57 分の5分間隔で監査を実行する
-(`scripts/audit/launchd/com.qixxx.ranking-audit.plist.example` の
+(`scripts/audit/launchd/com.zintori.ranking-audit.plist.example` の
 `StartCalendarInterval`)。手動実行(`npm run ranking:remote:audit`)と
 launchd の定期実行が重なっても、D1 の10分 lease、heartbeat、fenced write が
 排他を担うため安全(`audit_lock` の詳細は §0 参照)。300秒の retry delay は
@@ -440,7 +440,7 @@ npm run ranking:remote:audit
 
 順序を入れ替えない。
 
-1. 実装とは別の運用作業で `wrangler d1 migrations apply qixxx-scores --remote` を実行する。
+1. 実装とは別の運用作業で `wrangler d1 migrations apply zintori-scores --remote` を実行する。
    本番 migration は監査有効化前の必須依存であり、この実装の検証には含めない。
 2. reviewed commit の checkout から `npm run ranking:remote:audit` を1回実行し、
    `done.`、`lockReleased=true`、既知 pending の確定または削除、ログの秘匿を確認する。
@@ -456,15 +456,15 @@ npm run ranking:remote:audit
 1. 自動更新を行わない専用の main checkout を用意する。運用者が reviewed commit を
    確認して明示的に更新する場所とし、ラッパーから `git pull`、install、checkout 更新を行わない。
 2. 専用 checkout で `npm ci` を実行する。
-3. Keychain service `qixxx-ranking-audit` に2 secret を対話入力する。値をコマンドラインに書かず、`-A` を使わない。
+3. Keychain service `zintori-ranking-audit` に2 secret を対話入力する。値をコマンドラインに書かず、`-A` を使わない。
 
    ```sh
-   security add-generic-password -U -s qixxx-ranking-audit -a CLOUDFLARE_API_TOKEN -w
-   security add-generic-password -U -s qixxx-ranking-audit -a RANKING_IP_HASH_KEY -w
+   security add-generic-password -U -s zintori-ranking-audit -a CLOUDFLARE_API_TOKEN -w
+   security add-generic-password -U -s zintori-ranking-audit -a RANKING_IP_HASH_KEY -w
    ```
 
-4. `scripts/audit/launchd/com.qixxx.ranking-audit.plist.example` を
-   `$HOME/Library/LaunchAgents/com.qixxx.ranking-audit.plist` へコピーし、5種類の
+4. `scripts/audit/launchd/com.zintori.ranking-audit.plist.example` を
+   `$HOME/Library/LaunchAgents/com.zintori.ranking-audit.plist` へコピーし、5種類の
    placeholder を置換する。repo path は専用 checkout、node bin dir は `node` と
    `npm` が存在するディレクトリ、log dir は専用ディレクトリ、account/database ID は
    確認済み値とする。`rg '__[A-Z0-9_]+__' <plist>` が0件になることを確認する。
@@ -492,14 +492,14 @@ npm run ranking:remote:audit
 
    ```sh
    launchctl bootstrap gui/$(id -u) <plist>
-   launchctl kickstart -k gui/$(id -u)/com.qixxx.ranking-audit
+   launchctl kickstart -k gui/$(id -u)/com.zintori.ranking-audit
    ```
 
 8. 登録後に検査とログ確認を行う。
 
    ```sh
    node bin/launchd-plist doctor <plist>
-   launchctl print gui/$(id -u)/com.qixxx.ranking-audit
+   launchctl print gui/$(id -u)/com.zintori.ranking-audit
    ```
 
    stdout/stderr と `done.` / `lockReleased=true` を確認する。
@@ -508,7 +508,7 @@ npm run ranking:remote:audit
 
 ### 3.4 専用 checkout の更新とログローテーション
 
-更新時は `launchctl bootout gui/$(id -u)/com.qixxx.ranking-audit` で停止し、運用者が
+更新時は `launchctl bootout gui/$(id -u)/com.zintori.ranking-audit` で停止し、運用者が
 reviewed commit を確認して main を fast-forward 更新する。`npm ci`、commit SHA、
 typecheck・lint・test・build の gate を確認し、必要なら plist を再検査してから
 `bootstrap` する。ラッパー自身は checkout 更新や install を行わない。
@@ -542,7 +542,7 @@ schema は DROP せず、verified 化や削除を自動で戻さない。
   (IP は低エントロピーで公開ソルトでは総当たり可能なため)。
 - ローカル: `.dev.vars`(gitignore 済み。`.dev.vars.example` を雛形として使う)。
 - 本番: Cloudflare Pages の secret(`wrangler pages secret put RANKING_IP_HASH_KEY`)。
-- 定期監査: Keychain service `qixxx-ranking-audit`。Pages と同じ値を登録するが、値をログへ出して比較しない。
+- 定期監査: Keychain service `zintori-ranking-audit`。Pages と同じ値を登録するが、値をログへ出して比較しない。
 - 鍵が未設定の場合、POST ハンドラ・監査コマンドの両方が **DB 操作前に** 検出して
   fail-closed する(`functions/_lib/ranking/ipHash.ts`)。生 IP へのフォールバックはしない。
 
@@ -687,7 +687,7 @@ pending のまま残り、72時間以内なら後から監査できる。逆の�
 ### 7.2 production と preview は同じ D1 を使う
 
 `wrangler.toml` の D1 バインディングは `DB` の1つだけで、production と preview の
-デプロイが同じ D1(`qixxx-scores`)に書き込む。**preview 環境に `RANKING_AUDIT_MODE` を
+デプロイが同じ D1(`zintori-scores`)に書き込む。**preview 環境に `RANKING_AUDIT_MODE` を
 設定しなければ、preview からの投稿は監査ありで(pending として)保存される。** 共有 D1 に
 未監査の verified 行を書かないよう、preview には設定しないこと。監査なし運用中に preview から
 入った pending 行は誰も監査しないので、72時間後に表示から消え、§7.5 の掃除 SQL で削除される。
@@ -698,7 +698,7 @@ secret として設定した値は読み戻せない。現在のモードは、*
 確認する。切替後と公開直後は、実際に1件投稿してから次を実行する。
 
 ```sh
-npx wrangler d1 execute qixxx-scores --remote --command \
+npx wrangler d1 execute zintori-scores --remote --command \
   "SELECT id, status, datetime(created_at/1000,'unixepoch') AS created FROM scores ORDER BY rank_seq DESC LIMIT 1"
 ```
 
@@ -739,10 +739,10 @@ WHERE status = 'pending' AND created_at <= (unixepoch() - 259200) * 1000;
 ```
 
 容量確認(状態別の行数・入力列の合計バイト数・最古の行)。DB 全体のサイズは
-`npx wrangler d1 info qixxx-scores` で見られる(Free は1DBあたり500MB)。
+`npx wrangler d1 info zintori-scores` で見られる(Free は1DBあたり500MB)。
 
 ```sh
-npx wrangler d1 execute qixxx-scores --remote --command \
+npx wrangler d1 execute zintori-scores --remote --command \
   "SELECT status, COUNT(*) AS rows, SUM(length(inputs)) AS input_bytes, datetime(MIN(created_at)/1000,'unixepoch') AS oldest FROM scores GROUP BY status"
 ```
 
@@ -793,7 +793,7 @@ WHERE status = 'verified'
 順序は次のとおりで、**入れ替えない**。
 
 1. 監査を手動で1回実行して pending を減らす(`npm run ranking:remote:audit`)。
-2. launchd を `bootout` して監査を止める(`launchctl bootout gui/$(id -u)/com.qixxx.ranking-audit`)。
+2. launchd を `bootout` して監査を止める(`launchctl bootout gui/$(id -u)/com.zintori.ranking-audit`)。
 3. Production 環境に `RANKING_AUDIT_MODE=disabled` を設定し、同じコミットを再デプロイする(§7.1)。
    デプロイ完了後に1件投稿し、§7.3 の SQL で新規行が `verified` で入ることを確認する。
 4. 残った pending 行を、監査なしモードと同じ扱いとして verified に変える(下の SQL)。
@@ -840,11 +840,11 @@ WHERE status = 'pending'
 ダンプは `ip_hash` / `submitter_hash` を含むので共有しない。
 
 ```sh
-npx wrangler d1 execute qixxx-scores --remote --json --command \
+npx wrangler d1 execute zintori-scores --remote --json --command \
   "SELECT id, created_at FROM scores WHERE status = 'verified'" > scores-created-at-backup.json
 
 # (任意)行全体
-npx wrangler d1 export qixxx-scores --remote --table scores --no-schema --output scores-backup.sql
+npx wrangler d1 export zintori-scores --remote --table scores --no-schema --output scores-backup.sql
 ```
 
 手順4の差し戻し SQL:
@@ -890,7 +890,7 @@ UPDATE scores SET created_at = <ORIGINAL_CREATED_AT> WHERE id = '<ID>' AND statu
 ```sh
 jq -r '.[0].results[] | "UPDATE scores SET created_at = \(.created_at) WHERE id = '\''\(.id)'\'' AND status = '\''verified'\'';"' \
   scores-created-at-backup.json > restore-created-at.sql
-npx wrangler d1 execute qixxx-scores --remote --file restore-created-at.sql
+npx wrangler d1 execute zintori-scores --remote --file restore-created-at.sql
 ```
 
 **再監査しない場合**は、差し戻しの代わりに §7.4 の SQL で `submitter_hash` を消し、

@@ -17,7 +17,7 @@ import { computeIpHash } from './ipHash';
 import { PENDING_EXPIRY_MS } from './pendingGate';
 import { encodeRle, type InputSample } from '../../../src/core/rle';
 
-const SELF_ORIGIN = 'https://qixxx.example';
+const SELF_ORIGIN = 'https://zintori.example';
 const IP_HASH_KEY = 'test-hmac-key-do-not-use-in-prod';
 
 /** A short but well-formed RLE stream (decodes cleanly; not a real gameplay recording — POST never resimulates it). */

@@ -43,17 +43,17 @@ describe('mulberry32', () => {
 
 describe('hashString', () => {
   it('is deterministic: same string always hashes to the same value', () => {
-    expect(hashString('qixxx-daily-2026-08-11')).toBe(hashString('qixxx-daily-2026-08-11'));
+    expect(hashString('zintori-daily-2026-08-11')).toBe(hashString('zintori-daily-2026-08-11'));
   });
 
   it('produces different hashes for different strings (no trivial collisions on adjacent dates)', () => {
-    const h1 = hashString('qixxx-daily-2026-08-11');
-    const h2 = hashString('qixxx-daily-2026-08-12');
+    const h1 = hashString('zintori-daily-2026-08-11');
+    const h2 = hashString('zintori-daily-2026-08-12');
     expect(h1).not.toBe(h2);
   });
 
   it('always returns a non-negative (unsigned 32-bit) integer', () => {
-    for (const s of ['', 'a', 'qixxx', '2026-08-11', 'x'.repeat(500)]) {
+    for (const s of ['', 'a', 'zintori', '2026-08-11', 'x'.repeat(500)]) {
       const h = hashString(s);
       expect(Number.isInteger(h)).toBe(true);
       expect(h).toBeGreaterThanOrEqual(0);

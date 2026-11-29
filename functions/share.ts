@@ -31,7 +31,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
   // 1. Origin check (docs/plan-cloudflare-x-share.md Phase 2): the request's
   // own Origin header must match the request URL's own origin. This one
-  // check works identically in production (https://qixxx.orukubami.sh) and
+  // check works identically in production (https://zintori.orukubami.sh) and
   // under `wrangler pages dev` (http://localhost:8788) with zero
   // environment-specific configuration, since it never hardcodes a domain —
   // it only rejects requests whose Origin doesn't match wherever this

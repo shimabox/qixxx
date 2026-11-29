@@ -13,8 +13,8 @@
 // no-op, exactly like highscore.ts.
 import { parseDifficulty, type Difficulty } from '../core/difficulty';
 
-const MUTED_STORAGE_KEY = 'qixxx.muted';
-const DIFFICULTY_STORAGE_KEY = 'qixxx.difficulty';
+const MUTED_STORAGE_KEY = 'zintori.muted';
+const DIFFICULTY_STORAGE_KEY = 'zintori.difficulty';
 
 /** The difficulty chosen on the Title screen, or NORMAL if none is stored / storage is unavailable. */
 export function loadDifficulty(): Difficulty {

@@ -29,7 +29,7 @@ const APP_URL = 'http://localhost:4173/';
 const CLOCK_START = new Date('2026-01-01T00:00:00Z');
 const FRAME_MS = 16;
 const ALL_HINTS = ['draw', 'claimSide', 'slow', 'split', 'ember', 'blaze', 'igniter'];
-const SEEN_KEY = 'qixxx.hintsSeen';
+const SEEN_KEY = 'zintori.hintsSeen';
 
 const VIEWPORTS = [
   { width: 1280, height: 800, hasTouch: false },

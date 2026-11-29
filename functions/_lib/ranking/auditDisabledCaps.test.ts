@@ -18,7 +18,7 @@ import { computeSubmitterHash } from './submitterToken';
 import { PENDING_EXPIRY_MS } from './pendingGate';
 import { encodeRle, type InputSample } from '../../../src/core/rle';
 
-const SELF_ORIGIN = 'https://qixxx.example';
+const SELF_ORIGIN = 'https://zintori.example';
 const IP_HASH_KEY = 'audit-disabled-caps-test-hmac-key';
 const IP = '203.0.113.9';
 const MY_TOKEN = 'aaaaaaaabbbbbbbbccccccccdddddddd';

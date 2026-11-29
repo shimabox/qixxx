@@ -106,7 +106,7 @@ test.describe('the sound toggle', () => {
       await sound.click();
       await page.clock.runFor(50);
       await expect(sound).toHaveText('SOUND: ON');
-      expect(await page.evaluate(() => [window.__game__!.sfx.isMuted(), localStorage.getItem('qixxx.muted')])).toEqual([false, 'false']);
+      expect(await page.evaluate(() => [window.__game__!.sfx.isMuted(), localStorage.getItem('zintori.muted')])).toEqual([false, 'false']);
 
       await page.reload();
       await page.clock.runFor(100);
