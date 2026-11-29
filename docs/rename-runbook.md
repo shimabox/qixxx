@@ -81,7 +81,7 @@ ID は秘密ではない（使うには Cloudflare のアカウントの認証�
 4. 改名のブランチが検証済みであることを確かめる。対象は、これから使う commit（改名のブランチの先端。3 で main を merge したなら、その merge のあとの commit）。
    - その commit を作業ツリーに出し（`git switch plan/2026-11-25-rename-zintori` のあと `git log -1 --format=%H` が対象の commit）、作業ツリーに未コミットの変更がない（`git status --short` が何も出さない）状態で、`npm run lint`、`npm run typecheck`、`npm test`、`CI=1 npm run e2e`、`npm run build` を流す。
    - lint・typecheck・ユニットテスト・build は、GitHub に push 済みの commit なら、その commit の CI の `check` のジョブの成功で代えてよい。
-   - **E2E は、対象の commit で手元で `CI=1 npm run e2e` を流して成功を確かめる。** `CI=1` を付けると、すでに動いている開発サーバーを使い回さず、ポートが使われていれば失敗する（`playwright.config.ts` の `reuseExistingServer`）。付けないと、ほかの作業ツリーのサーバーが残っているときに、その画面に対する成功を対象の commit の成功と取り違える。CI の `e2e` のジョブは main への push でだけ流れる（`.github/workflows/ci.yml` の `e2e` の `if: github.event_name == 'push' && github.ref == 'refs/heads/main'`）。改名のブランチの CI が成功していても、E2E は流れていない。
+   - **E2E は、対象の commit で手元で `CI=1 npm run e2e` を流して成功を確かめる。** `CI=1` を付けると、すでに動いている開発サーバーを使い回さず、ポートが使われていれば失敗する（`playwright.config.ts` の `reuseExistingServer`）。付けないと、ほかの作業ツリーのサーバーが残っているときに、その画面に対する成功を対象の commit の成功と取り違える。CI の `e2e` のジョブは、main への push と main 向けの PR でだけ流れる（`.github/workflows/ci.yml` の `e2e` の `if`）。改名のブランチを push しただけでは E2E は流れない。手順 5 で PR を作ると、その PR でも流れる。
 
 **確かめ方**:
 
