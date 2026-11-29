@@ -820,7 +820,7 @@ curl -s "https://zintori.orukubami.sh/s?id=<id>"
 
 **やること**:
 
-1. main から枝を作り、`package.json` の `version` と、`package-lock.json` のルートパッケージの版（先頭の `"version"` と `packages[""]` の `"version"` の 2 か所）を `0.8.0` にする。
+1. main の作業ツリーで、`package.json` の `version` と、`package-lock.json` のルートパッケージの版（先頭の `"version"` と `packages[""]` の `"version"` の 2 か所）を `0.8.0` にする。
 
    ```sh
    npm version 0.8.0 --no-git-tag-version
@@ -829,18 +829,17 @@ curl -s "https://zintori.orukubami.sh/s?id=<id>"
 
    `git diff` で、変わったのがこの 3 か所だけであることを確かめる。
 
-2. commit し、PR を出して CI が通ってからマージする。
-3. マージした main の commit に、既存のタグにならった注釈付きのタグを作って push する。形は `git tag -l`（`v0.6.1` など、先頭に `v`）と `git show --no-patch <直前のタグ>` で確かめる。
+2. main の CI が通っていることを確かめてから commit し、main へ直接 push する（版を上げるだけの変更は PR を作らない）。push した commit の SHA（`git rev-parse HEAD`）を控える。
+3. 控えた SHA の commit で CI（`check` と `e2e`）が通ったことを確かめてから、その SHA に、既存のタグにならった注釈付きのタグを作って push する。形は `git tag -l`（`v0.6.1` など、先頭に `v`）と `git show --no-patch <直前のタグ>` で確かめる。
 
    ```sh
-   git fetch origin
-   git tag -a v0.8.0 origin/main -m "<直前のタグにならった文>"
+   git tag -a v0.8.0 <控えた SHA> -m "<直前のタグにならった文>"
    git push origin v0.8.0
    ```
 
 GitHub Release は作らない。
 
-**確かめ方**: `git show v0.8.0:package.json` の `version` と、`package-lock.json` の 2 か所が `0.8.0`。
+**確かめ方**: `git show v0.8.0:package.json` の `version` と、`package-lock.json` の 2 か所が `0.8.0`。`git rev-parse v0.8.0^{commit}` が控えた SHA と同じ。
 
 **戻し方**: 押し間違えたタグは、`git push origin --delete v0.8.0` と `git tag -d v0.8.0` で消して作り直す。
 
