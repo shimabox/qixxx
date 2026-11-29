@@ -3,7 +3,7 @@
 [![PLAY NOW](https://img.shields.io/badge/%E2%96%B6_PLAY_NOW-zintori.orukubami.sh-blue?style=flat-square)](https://zintori.orukubami.sh/)
 [![X @shimabox](https://img.shields.io/badge/%40shimabox-000000?style=flat-square&logo=x&logoColor=white)](https://x.com/shimabox)
 
-線を引いて陣地を切り取り、占有率が目標に届けばステージクリア。ネオン風の陣取りアクションゲームです。  
+線を引いて陣地を切り取り、占有率が目標に届けばステージクリア。陣取りアクションゲームです。  
 1981 年のアーケードゲーム QIX へのオマージュとして、メカニクスは原作準拠・名称やビジュアルはオリジナルで作られています。
 
 ![プレイ画面。左の青が高速ライン、右の赤が低速ライン（高得点）で取った陣地。中央の黄色が引き途中のライン。その左の紫がウィスプ、枠の上のオレンジの点（上辺の青い陣地の右端と、赤い陣地の左の縁）がエンバー](docs/images/readme-playing.png)
