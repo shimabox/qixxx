@@ -18,7 +18,7 @@ docs/plan-cloudflare-x-share.md Phase 3 のうち、Cloudflare ダッシュボ�
 ## 2. KV ネームスペース作成（シェア機能に必須）
 
 1. **Workers & Pages** → **KV** → **Create namespace** → 名前は例: `zintori-shares`
-2. 作成された namespace の **ID**（32 桁）を `wrangler.toml` の `[[kv_namespaces]]` の `id` に設定する（設定済み: `6c911969...`）
+2. 作成された namespace の **ID**（32 桁）を `wrangler.toml` の `[[kv_namespaces]]` の `id` に設定する（設定済み: `9558b731...`）
 
 > **注意（2026-07-10 の実デプロイで判明）**: `wrangler.toml` を持つ Pages プロジェクトでは**同ファイルがバインド設定の正**になり、ダッシュボードで追加したバインドより優先される。バインドをダッシュボードで設定する必要はなく、namespace の「作成」と「ID の転記」だけでよい。ID を差し替えたら push（= 再デプロイ）で反映される
 

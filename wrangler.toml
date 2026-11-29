@@ -17,14 +17,9 @@ pages_build_output_dir = "dist"
 # local KV emulation (backed by on-disk sqlite under .wrangler/, gitignored),
 # independent of this id. The id is not a secret (it requires Cloudflare
 # account authentication to be used).
-#
-# Until the zintori-shares namespace is created, the id below is still the ID
-# of the earlier qixxx-shares namespace; it is replaced with the
-# zintori-shares namespace ID once that namespace exists (step 2 of
-# docs/rename-runbook.md).
 [[kv_namespaces]]
 binding = "SHARES"
-id = "6c911969b6e94e5d90ea71ca6ab529dd"
+id = "9558b731011348f6be0ef4d42b7c004a"
 
 # D1 binding for the score-ranking feature. Local development with
 # `wrangler pages dev` / `wrangler d1 migrations apply --local` creates a
@@ -32,16 +27,10 @@ id = "6c911969b6e94e5d90ea71ca6ab529dd"
 # For production (remote), apply the schema before deployment with
 # `wrangler d1 migrations apply zintori-scores --remote` — see
 # docs/ranking-runbook.md's deployment preparation steps.
-#
-# Until the zintori-scores database is created, database_id below is still
-# the ID of the earlier qixxx-scores database; it is replaced with the
-# zintori-scores database ID once that database exists (step 2 of
-# docs/rename-runbook.md). While it is not replaced, a `--remote` command
-# run against zintori-scores reaches the earlier qixxx-scores database.
 [[d1_databases]]
 binding = "DB"
 database_name = "zintori-scores"
-database_id = "e2e97a0a-02dc-4708-b34a-d3d9606f5678"
+database_id = "9065704a-df39-4a44-95fb-1abd2d4fa399"
 
 # CPU time ceiling — a denial-of-wallet / runaway brake, not a tuning knob.
 #
