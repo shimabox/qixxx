@@ -422,7 +422,32 @@ test.describe('BIG CLAIM and CLOSE CALL', () => {
     const stage3Claims = async () => (await probe(page)).claims.filter((c) => c.tick >= stage3Start);
 
     // Stage tick 1790: a close call, not a big claim — CLOSE CALL +200 under its score.
-    await advanceUntil(page, async () => (await stage3Claims()).some((c) => c.notice.nearMissBonus > 0), 60_000, 20);
+    // Most of the way there in large steps (a multiple of the 20ms fine step,
+    // so the fine steps land on the same moments as 20ms steps from the start
+    // would), checking that the close call has not come yet; then 20ms steps
+    // to catch it while its tag and score are both up. One 60s budget of game
+    // time for both.
+    const closeCallBudgetMs = 60_000;
+    const coarseStepMs = 500;
+    const coarseUntilStageTick = 1790 - 60;
+    const stage3Progress = () =>
+      page.evaluate(
+        (start) => ({
+          stageTicks: window.__game__!.session.getStageTicks(),
+          closeCall: window.__probe__!.claims.some((c) => c.tick >= start && c.notice.nearMissBonus > 0),
+        }),
+        stage3Start
+      );
+    let coarseMs = 0;
+    for (;;) {
+      const p = await stage3Progress();
+      expect(p.closeCall, `the close call came before stage tick ${coarseUntilStageTick}`).toBe(false);
+      if (p.stageTicks >= coarseUntilStageTick) break;
+      if (coarseMs + coarseStepMs > closeCallBudgetMs) throw new Error(`stage tick ${coarseUntilStageTick} not reached within ${closeCallBudgetMs}ms of game time`);
+      await page.clock.runFor(coarseStepMs);
+      coarseMs += coarseStepMs;
+    }
+    await advanceUntil(page, async () => (await stage3Claims()).some((c) => c.notice.nearMissBonus > 0), closeCallBudgetMs - coarseMs, 20);
     await page.clock.runFor(20);
     const closeCall = (await stage3Claims()).find((c) => c.notice.nearMissBonus > 0)!.notice;
     expect(closeCall).toMatchObject({ bigClaim: false, nearMissBonus: 200, split: false });
