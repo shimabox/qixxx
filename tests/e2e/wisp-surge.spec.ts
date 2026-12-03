@@ -1,6 +1,6 @@
 // The Wisp surge (src/core/wispSurge.ts): on NORMAL from stage 6 on, a claim
 // that brings a stage's occupancy near its goal speeds every Wisp up, turns
-// their heads the level's color, spreads a ring from every head for a moment
+// their ribbons' glow the level's color, spreads a ring from every head for a moment
 // and plays the surge sound; on NORMAL's stages 1 to 5 and on EASY nothing
 // changes. On a faked, paused page clock (tests/e2e/support/fakeClock.ts), so
 // every wait is game time.
@@ -21,8 +21,11 @@
 // the page through the canvas's own box, then checked against the boxes of
 // the HUD, the PAUSE button, the hint line and the touch controls, and the
 // stage title and claim tags drawn on the field — no pixel constant of a
-// font. That the ring and the heads are really drawn in the level color is
-// read from the canvas's own pixels (colorDistances()).
+// font. That the ring and the ribbons are really drawn in the level color is
+// read from the canvas's own pixels: the ring's line (colorDistances()), and
+// each ribbon's body away from its head, along the curve it was drawn on —
+// its core in the speed's color and its outer light in the level's
+// (tests/e2e/support/wispRibbonPixels.ts).
 //
 // A second script forgets the seen hints (the hook's resetHints(), the
 // debug panel's RESET HINTS) as it confirms stage 5's clear, so stage 6, the
@@ -37,8 +40,19 @@
 import { test, expect, type Page } from '@playwright/test';
 import { advanceUntil } from './support/fakeClock';
 import { installFakeAudio } from './support/fakeAudio';
-import { GRID_WIDTH, GRID_HEIGHT, RENDER_SCALE, WISP_SURGE_CUE_TICKS, FX_STAGE_TITLE_TICKS } from '../../src/config';
+import { addRibbonPixels, expectRibbonBody, readRibbons, type RibbonLook, type RibbonPixels } from './support/wispRibbonPixels';
+import {
+  COLOR_WISP_HEAD,
+  COLOR_WISP_HEAD_SURGE_2,
+  GRID_WIDTH,
+  GRID_HEIGHT,
+  RENDER_SCALE,
+  WISP_SURGE_CUE_GLOW_BLUR,
+  WISP_SURGE_CUE_TICKS,
+  FX_STAGE_TITLE_TICKS,
+} from '../../src/config';
 import { HINT_RING_OUTLINE_WIDTH_PX } from '../../src/render/hintLayer';
+import { wispTrailColor } from '../../src/render/wispShape';
 
 interface Rect {
   left: number;
@@ -351,17 +365,20 @@ const colorDistances = (page: Page, points: Point[], color: string, reach: numbe
   );
 
 // A pixel is "in" a color within this RGB distance. Pixels are only read on
-// frames where the ring is drawn at alpha >= RING_PIXEL_MIN_ALPHA, and the
-// head's core is opaque: over the darkest board (COLOR_BACKGROUND) a ring at
-// alpha 0.8 lands about 53 from its color. Every other color drawn on this
-// board lies well past 70 from the level 2 color the run reaches: the Wisp
-// trail at x1.3 (~150), the claimed fast blue (~230), the line yellow (~165),
-// the marker white (~230), the background (~270) and COLOR_WISP_HEAD (~150).
+// frames where the ring is drawn at alpha >= RING_PIXEL_MIN_ALPHA: over the
+// darkest board (COLOR_BACKGROUND) a ring at alpha 0.8 lands about 53 from
+// its color. Every other color drawn on this board lies well past 70 from
+// the level 2 color the run reaches: the Wisp ribbon's core at x2.08
+// (~150), the claimed fast blue (~230), the line yellow (~165), the marker
+// white (~230), the background (~270) and COLOR_WISP_HEAD (~150).
 const COLOR_NEAR = 70;
 const RING_PIXEL_MIN_ALPHA = 0.8;
 const RING_SAMPLES = 48;
-const HEAD_REACH = 1.5;
 const RING_REACH = 2.5;
+// A surge ring's glow (shadowBlur WISP_SURGE_CUE_GLOW_BLUR, a Gaussian of
+// half that) shows up to about 1.5 times the blur either side of its line:
+// while the rings are drawn, that band is left out of the ribbons' reading.
+const RING_GLOW_REACH = 1.5 * WISP_SURGE_CUE_GLOW_BLUR;
 
 // Of the ring's points on the field, the share in the level color: every one
 // of them on all four screens, measured (the farthest 38 from the color), so
@@ -385,10 +402,47 @@ async function shareInColor(page: Page, points: Point[], color: string, reach: n
   return distances.filter((d) => d <= COLOR_NEAR).length / distances.length;
 }
 
-/** Whether the pixel at each Wisp head's center (logical px) is in `color`. */
-async function headsInColor(page: Page, heads: Point[], color: string): Promise<boolean[]> {
-  const centers = heads.map((h) => ({ x: (h.x + 0.5) * RENDER_SCALE, y: (h.y + 0.5) * RENDER_SCALE }));
-  return (await colorDistances(page, centers, color, HEAD_REACH)).map((d) => d <= COLOR_NEAR);
+/**
+ * A ribbon at `speed` on level 0: its core in the speed's color, its outer
+ * light that color's glow under the core's COLOR_WISP_HEAD blur, with none
+ * of the level 2 color.
+ */
+function level0Look(speed: number): RibbonLook {
+  const core = wispTrailColor(speed);
+  return { core, light: [core, COLOR_WISP_HEAD], notLights: [[COLOR_WISP_HEAD_SURGE_2, COLOR_WISP_HEAD_SURGE_2]] };
+}
+
+/**
+ * A ribbon at `speed` on level 2: its core still in the speed's color, its
+ * outer light in the level's color (COLOR_WISP_HEAD_SURGE_2), not the
+ * speed's or COLOR_WISP_HEAD.
+ */
+function level2Look(speed: number): RibbonLook {
+  const core = wispTrailColor(speed);
+  return {
+    core,
+    light: [COLOR_WISP_HEAD_SURGE_2, COLOR_WISP_HEAD_SURGE_2],
+    notLights: [
+      [core, core],
+      [COLOR_WISP_HEAD, COLOR_WISP_HEAD],
+    ],
+  };
+}
+
+/** Each Wisp's ribbon body against `look` (readRibbons()), with the glow of every surge ring in `rings` left out. */
+function ribbonBodies(page: Page, look: RibbonLook, rings: Ring[] = []): Promise<RibbonPixels[]> {
+  return readRibbons(
+    page,
+    look,
+    rings.map((r) => ({ x: r.x, y: r.y, radius: r.radius, halfWidth: r.lineWidth / 2 + RING_GLOW_REACH }))
+  );
+}
+
+/** Every one of the `count` Wisps' ribbon bodies looks as `look` says (expectRibbonBody()). */
+async function expectRibbons(page: Page, look: RibbonLook, count: number, label: string): Promise<void> {
+  const bodies = await ribbonBodies(page, look);
+  expect(bodies, label).toHaveLength(count);
+  for (const [i, body] of bodies.entries()) expectRibbonBody(body, `${label}, Wisp ${i}`);
 }
 
 /** The center of each Wisp head (logical canvas px). */
@@ -408,8 +462,8 @@ test.describe('the Wisp surge on NORMAL', () => {
     // Stage 6: two Wisps at x1.6.
     expect(before.speeds).toEqual([1.6, 1.6]);
     expect(before.headColors).toEqual(['#b967ff', '#b967ff']);
-    expect(await headsInColor(page, before.heads, '#b967ff')).toEqual([true, true]);
     expect(before.rings).toEqual([]);
+    await expectRibbons(page, level0Look(1.6), 2, 'before');
     expect(before.sounds).toEqual([]);
     expect((await probe(page)).cues).toEqual([]);
 
@@ -424,8 +478,9 @@ test.describe('the Wisp surge on NORMAL', () => {
     expect(after.panelSpeed).toBe(1.6);
     expect(after.headColors).toEqual(['#ff3d81', '#ff3d81']);
     expect(after.rings).toHaveLength(2);
-    // As drawn on the canvas: the heads and every ring's line in the level color.
-    expect(await headsInColor(page, after.heads, '#ff3d81')).toEqual([true, true]);
+    // As drawn on the canvas: every ring's line in the level color. The
+    // rings' glow lies over the ribbons' bodies now; they are read once the
+    // rings have gone (`later`), and while they show in the tests below.
     for (const ring of after.rings) {
       expect(ring.color).toBe('#ff3d81');
       expect(ring.alpha).toBeGreaterThanOrEqual(RING_PIXEL_MIN_ALPHA);
@@ -443,7 +498,9 @@ test.describe('the Wisp surge on NORMAL', () => {
     expect(later.status).toBe('playing');
     expect(later.rings).toEqual([]);
     expect(later.headColors).toEqual(['#ff3d81', '#ff3d81']);
-    expect(await headsInColor(page, later.heads, '#ff3d81')).toEqual([true, true]);
+    // As drawn on the canvas: the ribbons' outer light in the level color,
+    // their cores in the speed's.
+    await expectRibbons(page, level2Look(1.6 * 1.3), 2, 'later');
     // Around each head, where its ring was, no line in the level color now.
     for (const [i, center] of headCenters(later.heads).entries()) {
       const noRing = circlePoints(center, after.rings[i].radius, RING_SAMPLES).filter(onField);
@@ -474,8 +531,8 @@ test.describe('the Wisp surge on NORMAL', () => {
     expect(after.speeds).toEqual([1]);
     expect(after.panelSpeed).toBe(1);
     expect(after.headColors).toEqual(['#b967ff']);
-    expect(await headsInColor(page, after.heads, '#b967ff')).toEqual([true]);
     expect(after.rings).toEqual([]);
+    await expectRibbons(page, level0Look(1), 1, 'after');
     expect(after.sounds).toEqual([]);
     expect((await probe(page)).cues).toEqual([]);
 
@@ -486,8 +543,8 @@ test.describe('the Wisp surge on NORMAL', () => {
     expect(later.level).toBe(0);
     expect(later.speeds).toEqual([1]);
     expect(later.headColors).toEqual(['#b967ff']);
-    expect(await headsInColor(page, later.heads, '#b967ff')).toEqual([true]);
     expect(later.rings).toEqual([]);
+    await expectRibbons(page, level0Look(1), 1, 'later');
     expect(later.sounds).toEqual([]);
     expect((await probe(page)).cues).toEqual([]);
   });
@@ -535,6 +592,7 @@ for (const vp of VIEWPORTS) {
       let framesWithRing = 0;
       let framesWithRingPixels = 0;
       let ringRadius = 0;
+      let ringFrameBodies: RibbonPixels[] | null = null;
       for (let guard = 0; guard < 200; guard++) {
         const v = await view(page);
         if ((await probe(page)).ticks >= cues[0].tick + WISP_SURGE_CUE_TICKS) break;
@@ -545,9 +603,12 @@ for (const vp of VIEWPORTS) {
         expect(v.rings).toHaveLength(v.heads.length);
         // Each on its Wisp's head as it is now (the frame drawn shows the last tick played).
         expect(v.rings.map((r) => ({ x: r.x, y: r.y }))).toEqual(headCenters(v.heads));
-        // As drawn on the canvas: the heads in the level color, and every
-        // ring's line in it too while it is still strong.
-        expect(await headsInColor(page, v.heads, '#ff3d81'), `head pixels at frame ${framesWithRing}`).toEqual([true, true]);
+        // As drawn on the canvas: the ribbons in the level color, read clear
+        // of the rings' glow and added up over the frames (the ring lies
+        // over most of a ribbon on any one frame), and every ring's line in
+        // it too while it is still strong.
+        const bodies = await ribbonBodies(page, level2Look(1.6 * 1.3), v.rings);
+        ringFrameBodies = ringFrameBodies ? ringFrameBodies.map((sum, i) => addRibbonPixels(sum, bodies[i])) : bodies;
         if (v.rings[0].alpha >= RING_PIXEL_MIN_ALPHA) {
           for (const ring of v.rings) {
             const points = circlePoints(ring, ring.radius, RING_SAMPLES).filter(onField);
@@ -573,13 +634,15 @@ for (const vp of VIEWPORTS) {
       }
       expect(framesWithRing).toBeGreaterThan(3);
       expect(framesWithRingPixels).toBeGreaterThan(0);
-      // The first frame without the rings: the heads keep the level color, and
-      // around them no line in that color.
+      expect(ringFrameBodies).toHaveLength(2);
+      for (const [i, body] of (ringFrameBodies ?? []).entries()) expectRibbonBody(body, `with the rings, Wisp ${i}`);
+      // The first frame without the rings: the ribbons keep the level color,
+      // and around the heads no line in that color.
       await page.clock.runFor(FRAME_MS * 2);
       const gone = await view(page);
       expect(gone.status).toBe('playing');
       expect(gone.rings).toEqual([]);
-      expect(await headsInColor(page, gone.heads, '#ff3d81')).toEqual([true, true]);
+      await expectRibbons(page, level2Look(1.6 * 1.3), 2, 'gone');
       for (const center of headCenters(gone.heads)) {
         const points = circlePoints(center, ringRadius, RING_SAMPLES).filter(onField);
         expect(await shareInColor(page, points, '#ff3d81', RING_REACH)).toBeLessThanOrEqual(NO_RING_PIXEL_MAX_SHARE);
