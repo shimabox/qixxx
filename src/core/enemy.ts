@@ -17,9 +17,12 @@
 // cells the head has occupied is retained (one entry per cell change,
 // capped at WISP_HISTORY_LENGTH), so the trail spans multiple cells — this
 // produces the line-creature "afterimage" look (§3.4) and doubles as the
-// body for collision checks (§4.3).
+// body for collision checks (§4.3). Alongside it, the exact positions the
+// head passed through are kept per visit (getPathRef()) purely for drawing
+// the body as a smooth ribbon; nothing in the movement or collision reads
+// them.
 import { Field, Point, UNCLAIMED, LINE } from './field';
-import { WISP_SPEED, WISP_TURN_JITTER, WISP_HISTORY_LENGTH } from '../config';
+import { WISP_SPEED, WISP_TURN_JITTER, WISP_HISTORY_LENGTH, WISP_PATH_POINTS_PER_VISIT } from '../config';
 
 /** Random number generator hook, injectable so tests can be deterministic. */
 export type Rng = () => number;
@@ -40,6 +43,17 @@ export class Wisp {
   private history: Point[];
   private readonly rng: Rng;
   private speedMultiplier: number;
+  // The exact (unrounded) positions the head has passed through, most recent
+  // first, `path[0]` always the current `pos` — read-only bookkeeping for the
+  // renderer's ribbon, never read back by the movement or collision code.
+  // Grouped by visit (one visit per `history` entry: the ticks the head
+  // stays in that cell), `visitSizes[i]` points per visit, most recent
+  // first. See recordPath() for what each visit keeps.
+  private readonly path: Array<{ x: number; y: number }>;
+  private readonly visitSizes: number[];
+  // Points dropped from `path`, reused for the next ones so a tick allocates
+  // no new point once the record has filled up.
+  private readonly spare: Array<{ x: number; y: number }> = [];
 
   /**
    * @param start Initial head position (must be an UNCLAIMED cell).
@@ -58,6 +72,8 @@ export class Wisp {
     this.angle = initialAngle ?? rng() * Math.PI * 2;
     this.history = [this.getPosition()];
     this.speedMultiplier = speedMultiplier;
+    this.path = [{ x: start.x, y: start.y }];
+    this.visitSizes = [1];
   }
 
   /** Current head position, snapped to the grid. */
@@ -88,6 +104,39 @@ export class Wisp {
    */
   getTrailRef(): ReadonlyArray<Readonly<Point>> {
     return this.history;
+  }
+
+  /**
+   * The exact (unrounded, in cells) positions the head has passed through,
+   * most recent first; the first is the current position. Kept per visit to
+   * a trail cell (the ticks the head stays in one getTrail() cell): the
+   * position it entered at plus its latest ones, WISP_PATH_POINTS_PER_VISIT
+   * at most. Covers every visit of the current trail, then the one visit
+   * that most recently left it (getPathOnTrailCount() tells them apart), so
+   * it never holds more than (WISP_HISTORY_LENGTH + 1) *
+   * WISP_PATH_POINTS_PER_VISIT points. A tick that does not move the head
+   * adds nothing.
+   *
+   * Drawing only — the movement and the collision check never read it.
+   * Non-cloning, like getTrailRef(): returns the internal array itself, not
+   * a copy. Callers must NEVER mutate the returned array or any of its
+   * elements, and must not keep it across ticks expecting it to stay as it
+   * was (its points are reused).
+   */
+  getPathRef(): ReadonlyArray<Readonly<{ x: number; y: number }>> {
+    return this.path;
+  }
+
+  /**
+   * How many of getPathRef()'s points, counted from the first, belong to
+   * the current trail's visits; the rest belong to the visit that most
+   * recently left the trail.
+   */
+  getPathOnTrailCount(): number {
+    const visits = Math.min(this.visitSizes.length, this.history.length);
+    let count = 0;
+    for (let i = 0; i < visits; i++) count += this.visitSizes[i];
+    return count;
   }
 
   /** Current speed multiplier (docs/plan.md §6 M10 debug panel reads this for the effective-params export). */
@@ -135,7 +184,8 @@ export class Wisp {
     // If every reflection is also blocked (fully boxed in), stay put this
     // tick rather than escaping UNCLAIMED territory.
 
-    this.recordCellIfChanged();
+    const enteredCell = this.recordCellIfChanged();
+    this.recordPath(enteredCell);
   }
 
   /**
@@ -198,16 +248,67 @@ export class Wisp {
   // single dot at sub-cell speeds). Compares rounded coordinates directly
   // (rather than via getPosition()) so the common no-change tick allocates
   // nothing.
-  private recordCellIfChanged(): void {
+  // Returns whether a new cell was recorded.
+  private recordCellIfChanged(): boolean {
     const cx = Math.round(this.pos.x);
     const cy = Math.round(this.pos.y);
     const head = this.history[0];
     if (head && head.x === cx && head.y === cy) {
-      return;
+      return false;
     }
     this.history.unshift({ x: cx, y: cy });
     if (this.history.length > WISP_HISTORY_LENGTH) {
       this.history.length = WISP_HISTORY_LENGTH;
     }
+    return true;
+  }
+
+  // Records the head's exact position into `path` (getPathRef()), after
+  // recordCellIfChanged() has updated `history`. On entering a new cell the
+  // position starts a new visit; visits past the current trail's plus one
+  // are dropped, oldest first. Within the visit in progress, once it holds
+  // WISP_PATH_POINTS_PER_VISIT points, the oldest one after the entry point
+  // makes way for the new one — the entry point stays, so every trail cell
+  // keeps a point in it however slowly the head crosses it. A tick that left
+  // the head where it was adds nothing. Only reads `pos`/`history`; dropped
+  // points are reused, so a full record allocates nothing.
+  private recordPath(enteredCell: boolean): void {
+    const x = this.pos.x;
+    const y = this.pos.y;
+    const latest = this.path[0];
+    if (!enteredCell && latest.x === x && latest.y === y) return;
+
+    if (enteredCell) {
+      this.path.unshift(this.takePoint(x, y));
+      this.visitSizes.unshift(1);
+      while (this.visitSizes.length > WISP_HISTORY_LENGTH + 1) {
+        const dropped = this.visitSizes.pop() as number;
+        for (let i = 0; i < dropped; i++) this.spare.push(this.path.pop() as { x: number; y: number });
+      }
+      return;
+    }
+
+    const size = this.visitSizes[0];
+    if (size < WISP_PATH_POINTS_PER_VISIT) {
+      this.path.unshift(this.takePoint(x, y));
+      this.visitSizes[0] = size + 1;
+      return;
+    }
+    // Full: the visit is path[0..size-1], its entry point path[size-1].
+    // Drop path[size-2] (the oldest after the entry point), shift the newer
+    // ones back by one and put the new position first, reusing the point.
+    const reused = this.path[size - 2];
+    for (let i = size - 2; i > 0; i--) this.path[i] = this.path[i - 1];
+    reused.x = x;
+    reused.y = y;
+    this.path[0] = reused;
+  }
+
+  private takePoint(x: number, y: number): { x: number; y: number } {
+    const point = this.spare.pop();
+    if (!point) return { x, y };
+    point.x = x;
+    point.y = y;
+    return point;
   }
 }
