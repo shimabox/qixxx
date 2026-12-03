@@ -167,6 +167,8 @@ declare global {
        * cue's rings, and the head color of every Wisp drawn.
        */
       getWispSurgeDraw: () => { rings: SurgeCueRing[]; headColors: string[] };
+      /** The curve every Wisp's ribbon was drawn along on the last frame, head first (logical canvas px). */
+      getWispRibbons: () => Array<Array<{ x: number; y: number }>>;
       /** The live run is paused (src/pause.ts). */
       isPaused: () => boolean;
       /** How many live ticks have passed the core a confirm, from the page load. */
@@ -1221,6 +1223,7 @@ function init(): void {
       };
     },
     getWispSurgeDraw: () => ({ rings: renderer.getLastSurgeRings(), headColors: renderer.getLastWispHeadColors() }),
+    getWispRibbons: () => renderer.getLastWispRibbons(),
     isPaused: () => pauseControl.isPaused(),
     getConfirmCount: () => liveConfirmCount,
     getPlayLog: () => playLog.list(),
@@ -2386,6 +2389,7 @@ function renderFrame(): void {
     );
   }
   renderer.setFxAvoidBand(fxFrame && (fxFrame.stageTitle || fxFrame.claimTags.length > 0) ? hintBarAvoidBand() : null);
+  renderer.setReducedMotion(reducedMotion);
 
   renderer.render(
     boardGame.getField(),
