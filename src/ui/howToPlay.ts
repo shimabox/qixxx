@@ -183,9 +183,23 @@ function picture(kind: 'draw' | 'close' | 'side' | 'split'): SVGSVGElement {
   const fill = (points: string) => root.appendChild(svg('polygon', { points, fill: COLOR_CLAIMED_FAST, opacity: 0.85 }));
   const line = (points: string, color = COLOR_LINE) =>
     root.appendChild(svg('polyline', { points, fill: 'none', stroke: color, 'stroke-width': 3, 'stroke-linejoin': 'round', 'stroke-linecap': 'round' }));
-  const wisp = (x: number, y: number) => {
-    root.appendChild(svg('circle', { class: 'how-to-play-wisp', cx: x, cy: y, r: 9, fill: COLOR_WISP_HEAD, opacity: 0.3 }));
-    root.appendChild(svg('circle', { cx: x, cy: y, r: 4.5, fill: COLOR_WISP_HEAD }));
+  // A Wisp as in play: a short ribbon of light (a faint wide glow, its core
+  // and a white streak inside) with a white dot at the head (x, y), its
+  // tail curving away toward `tailAngle` (radians).
+  const wisp = (x: number, y: number, tailAngle: number) => {
+    const g = root.appendChild(svg('g', { class: 'how-to-play-wisp' }));
+    const length = 22;
+    const bend = 5;
+    const cos = Math.cos(tailAngle);
+    const sin = Math.sin(tailAngle);
+    const n = (v: number) => Number(v.toFixed(1));
+    const d = `M ${x} ${y} Q ${n(x + (cos * length) / 2 - sin * bend)} ${n(y + (sin * length) / 2 + cos * bend)} ${n(x + cos * length)} ${n(y + sin * length)}`;
+    const stroke = (color: string, width: number, opacity: number) =>
+      g.appendChild(svg('path', { d, fill: 'none', stroke: color, 'stroke-width': width, opacity, 'stroke-linecap': 'round' }));
+    stroke(COLOR_WISP_HEAD, 9, 0.3);
+    stroke(COLOR_WISP_HEAD, 5.5, 0.95);
+    stroke(COLOR_MARKER, 1.2, 0.9);
+    g.appendChild(svg('circle', { cx: x, cy: y, r: 2.4, fill: COLOR_MARKER }));
   };
   const marker = (x: number, y: number) =>
     root.appendChild(svg('polygon', { points: `${x},${y - 5} ${x + 5},${y} ${x},${y + 5} ${x - 5},${y}`, fill: COLOR_MARKER }));
@@ -193,22 +207,22 @@ function picture(kind: 'draw' | 'close' | 'side' | 'split'): SVGSVGElement {
   if (kind === 'draw') {
     line('80,4 80,58');
     marker(80, 58);
-    wisp(122, 84);
+    wisp(122, 84, 0);
   } else if (kind === 'close') {
     fill('40,4 40,64 104,64 104,4');
     line('40,4 40,64 104,64 104,4', COLOR_BORDER);
     marker(104, 4);
-    wisp(118, 94);
+    wisp(118, 94, 0);
   } else if (kind === 'side') {
     fill('4,4 64,4 64,116 4,116');
     line('64,4 64,116', COLOR_BORDER);
-    wisp(112, 60);
+    wisp(112, 60, 0);
   } else {
     // CLEAR! sits in the empty top of the picture, clear of the two wisps
     // below, so the line is seen to part them, one on each side.
     line('80,4 80,116');
-    wisp(42, 84);
-    wisp(120, 78);
+    wisp(42, 84, Math.PI);
+    wisp(120, 78, 0);
     const text = svg('text', {
       x: 80,
       y: 30,
