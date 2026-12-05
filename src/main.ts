@@ -2,6 +2,7 @@ import { GameSession, SessionInput } from './core/session';
 import { ReplayEngine } from './core/replayEngine';
 import {
   activeBoardSession,
+  boardDrawsWisps,
   boardFxFrame,
   boardWispDraws,
   BoardSources,
@@ -2394,9 +2395,10 @@ function renderFrame(): void {
   renderer.render(
     boardGame.getField(),
     boardGame.getMarker().getPosition(),
-    // Each Wisp's own speed sets its trail's color, and the stage's surge
-    // level its head's, on whichever board is drawn.
-    boardWispDraws(boardGame),
+    // Each Wisp's own speed sets its ribbon's core color, and the stage's
+    // surge level its glow's, on whichever board is drawn — none on the live
+    // Title screen's still board (src/replayView.ts's boardDrawsWisps()).
+    boardDrawsWisps(boardSources()) ? boardWispDraws(boardGame) : [],
     boardGame.getEmbers(),
     boardGame.getIgniterPosition(),
     markerVisible,

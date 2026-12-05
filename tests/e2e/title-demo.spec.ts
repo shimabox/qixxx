@@ -5,6 +5,7 @@
 import { test, expect, type Browser, type Page, type Route } from '@playwright/test';
 import { GameSession } from '../../src/core/session';
 import { decodeRleToSamples, encodeRle, type InputSample } from '../../src/core/rle';
+import { getStageConfig } from '../../src/core/stage';
 import { RULESET_VERSION, REPLAY_FORMAT_VERSION } from '../../src/config';
 import { advanceUntil, loseAllLivesToIgniter } from './support/fakeClock';
 import { installFakeAudio } from './support/fakeAudio';
@@ -149,6 +150,21 @@ function demoSurgeClaims(): { pastHalf: number; withinMargin: number; lastStage:
   return { pastHalf, withinMargin, lastStage };
 }
 const DEMO_SURGE_CLAIMS = demoSurgeClaims();
+
+/** Every Wisp count the fixed demo run has on any tick it plays, replayed headlessly. */
+function demoWispCounts(): number[] {
+  const session = new GameSession({ seed: DEMO_SEED });
+  const confirm = { dx: 0 as const, dy: 0 as const, drawHeld: false, slow: false, confirm: true };
+  session.update(confirm);
+  const counts = new Set<number>([session.getGame().getWisps().length]);
+  for (const sample of decodeRleToSamples(Buffer.from(DEMO_RLE, 'base64'))) {
+    session.update({ ...sample, confirm: false });
+    counts.add(session.getGame().getWisps().length);
+    if (session.getStatus() === 'stageclear') session.update(confirm);
+  }
+  return [...counts];
+}
+const DEMO_WISP_COUNTS = demoWispCounts();
 
 const SECRET_NAME = 'DEMOSECRETNAME';
 const SECRET_HANDLE = 'demo_secret_handle';
@@ -498,6 +514,15 @@ test.describe('title demo', () => {
     expect(during.shown).toBe(false);
     expect(during.veil).toBe(0);
     await expect(page.locator('#title-demo-label')).toBeHidden();
+    // The replay's board draws its Wisps, though the live run behind it
+    // waits on Title with no demo shown: the record keeps one count of
+    // Wisps throughout (its stage 1's), and every one of them is drawn.
+    expect((await live(page)).status).toBe('title');
+    expect(DEMO_WISP_COUNTS).toEqual([getStageConfig(1).wispCount]);
+    const ribbons = await page.evaluate(
+      () => (window as unknown as { __game__: { getWispRibbons: () => unknown[] } }).__game__.getWispRibbons().length
+    );
+    expect(ribbons).toBe(DEMO_WISP_COUNTS[0]);
     await page.getByRole('button', { name: 'EXIT' }).click();
     await page.clock.runFor(200);
     await expect(page.getByRole('button', { name: 'CLOSE' })).toBeVisible(); // EXIT goes back to the list
