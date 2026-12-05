@@ -9,18 +9,28 @@ import {
   COLOR_WISP_HEAD_SURGE_1,
   COLOR_WISP_HEAD_SURGE_2,
   COLOR_WISP_TRAIL_FAST,
-  RENDER_SCALE,
   WISP_BOLT_PERIOD_FRAMES,
+  WISP_CORE_HALO_ALPHA_1,
+  WISP_CORE_HALO_ALPHA_2,
+  WISP_CORE_HALO_ALPHA_3,
+  WISP_CORE_HALO_SCALE_1,
+  WISP_CORE_HALO_SCALE_2,
+  WISP_CORE_HALO_SCALE_3,
   WISP_GLOW_WIDTH_CELLS,
   WISP_RING_CHANCE,
   WISP_TAIL_EASE,
+  WISP_TIP_HALO_ALPHA_1,
+  WISP_TIP_HALO_ALPHA_2,
+  WISP_TIP_HALO_ALPHA_3,
+  WISP_TIP_HALO_SCALE_1,
+  WISP_TIP_HALO_SCALE_2,
+  WISP_TIP_HALO_SCALE_3,
   WISP_TRAIL_FAST_AT_MULTIPLIER,
 } from '../config';
 import {
   curveLength,
   distanceToCurve,
   resampleCurve,
-  wispBlurPx,
   wispBodyStyle,
   wispBolt,
   wispBoltOffset,
@@ -572,22 +582,26 @@ describe('colors', () => {
   });
 });
 
-describe('blur on a high-density screen', () => {
-  it('scales a blur in cells by RENDER_SCALE and the device pixel ratio, which shadowBlur does not pick up from the canvas transform', () => {
-    expect(RENDER_SCALE).toBe(4);
-    expect(wispBlurPx(1, 1)).toBe(4);
-    expect(wispBlurPx(1, 2)).toBe(8);
-    expect(wispBlurPx(1.6, 3)).toBeCloseTo(19.2, 10);
-    expect(wispBlurPx(0, 2)).toBe(0);
+describe('blur without shadowBlur', () => {
+  it('layers three halos for the core and for the dot, each wider and fainter than the one inside it', () => {
+    for (const [scales, alphas] of [
+      [
+        [WISP_CORE_HALO_SCALE_1, WISP_CORE_HALO_SCALE_2, WISP_CORE_HALO_SCALE_3],
+        [WISP_CORE_HALO_ALPHA_1, WISP_CORE_HALO_ALPHA_2, WISP_CORE_HALO_ALPHA_3],
+      ],
+      [
+        [WISP_TIP_HALO_SCALE_1, WISP_TIP_HALO_SCALE_2, WISP_TIP_HALO_SCALE_3],
+        [WISP_TIP_HALO_ALPHA_1, WISP_TIP_HALO_ALPHA_2, WISP_TIP_HALO_ALPHA_3],
+      ],
+    ]) {
+      expect(scales[0]).toBeGreaterThan(0);
+      expect(scales[1]).toBeGreaterThan(scales[0]);
+      expect(scales[2]).toBeGreaterThan(scales[1]);
+      expect(alphas[0]).toBeLessThanOrEqual(1);
+      expect(alphas[1]).toBeLessThan(alphas[0]);
+      expect(alphas[2]).toBeLessThan(alphas[1]);
+      expect(alphas[2]).toBeGreaterThan(0);
+    }
   });
-
-  it('is what the renderer sets for the core and for the head dot, in its usual flicker and its flash', () => {
-    const source = readFileSync(fileURLToPath(new URL('./renderer.ts', import.meta.url)), 'utf8');
-    expect(source).toContain('ctx.shadowBlur = wispBlurPx(style.coreBlur, this.dpr);');
-    expect(source).toContain('ctx.shadowBlur = wispBlurPx(tip.dotBlur, this.dpr);');
-    // wispTip() returns the flash's blur and the flicker's in the same dotBlur.
-    const tips = Array.from({ length: 90 }, (_, frame) => wispTip(frame, wispSeed(0), false, false));
-    expect(tips.some((tip) => tip.flash)).toBe(true);
-    expect(tips.some((tip) => !tip.flash)).toBe(true);
-  });
+  // How drawWisp() paints them is in wispDraw.test.ts.
 });

@@ -28,7 +28,6 @@ import {
   COLOR_WISP_HEAD_SURGE_2,
   COLOR_WISP_TIP,
   COLOR_WISP_TRAIL_FAST,
-  RENDER_SCALE,
   WISP_BOLT_PERIOD_FRAMES,
   WISP_CORE_BLUR_CELLS,
   WISP_CORE_SURGE_BLUR_CELLS,
@@ -445,16 +444,6 @@ const BODY_STYLE_SURGE: Readonly<WispBodyStyle> = {
   glowAlpha: WISP_GLOW_SURGE_ALPHA,
   coreBlur: WISP_CORE_SURGE_BLUR_CELLS,
 };
-
-/**
- * A blur of `cells` as a ctx.shadowBlur value on a canvas scaled by `dpr`
- * (the device pixel ratio): shadowBlur is in device pixels and ignores the
- * canvas transform, so it is scaled here to keep the blur the same size
- * relative to the shapes the transform does scale.
- */
-export function wispBlurPx(cells: number, dpr: number): number {
-  return cells * RENDER_SCALE * dpr;
-}
 
 /** The outer glow's width (cells) and opacity, and the core's blur (cells), at a surge level. */
 export function wispBodyStyle(level: WispSurgeLevel): Readonly<WispBodyStyle> {

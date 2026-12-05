@@ -16,7 +16,8 @@
 // - the outer light: RIBBON_OUTER_FROM_CELLS to RIBBON_OUTER_TO_CELLS off the
 //   curve, past the core's edge and so clear of the lightning (at most
 //   WISP_BOLT_AMPLITUDE_CELLS off the curve, plus half its width): the outer
-//   glow, with the core's blur over it, both laid thinly over the
+//   glow, with the core's blur over it (three wider, fainter strokes of the
+//   curve, the widest reaching past the glow), both laid thinly over the
 //   background. On level 0 the glow takes the core's color and the blur
 //   COLOR_WISP_HEAD; on levels 1 and 2 both take the level's color. A pixel
 //   shows a [glow, blur] pair when its difference from the background is
@@ -62,13 +63,15 @@ export interface RibbonPixels {
 }
 
 const CANVAS_W = GRID_WIDTH * RENDER_SCALE;
-// The head's dot (at most WISP_FLASH_RADIUS_CELLS, 0.95) with its widest
-// blur (WISP_FLASH_BLUR_CELLS, 2.2: about 3.3 cells of visible spread) and
+// The head's dot (at most WISP_FLASH_RADIUS_CELLS, 0.95) with its blur's
+// widest circle (the radius plus WISP_FLASH_BLUR_CELLS, 2.2: 3.15 cells) and
 // its ring (up to WISP_RING_TO_RADIUS_CELLS, 2.2) all lie within this many
 // cells of the head.
 const RIBBON_HEAD_CLEAR_CELLS = 4.5;
 // Another Wisp's ribbon, glow and blur included, lies within this many cells
-// of its curve; pixels that near another Wisp are not read.
+// of its curve (the core's blur's widest stroke reaches half the core's
+// width plus the blur, 1.6 cells surged: 2.4 cells); pixels that near
+// another Wisp are not read.
 const RIBBON_OTHER_CLEAR_CELLS = 3.5;
 // Inside the core's edge (WISP_CORE_WIDTH_CELLS / 2 = 0.8).
 const RIBBON_CORE_IN_CELLS = 0.55;
@@ -81,11 +84,15 @@ const RIBBON_LIGHT_MAX_RESIDUAL = 0.05;
 const RIBBON_LIGHT_MIN_STRENGTH = 0.2;
 // Measured at device pixel ratio 1 on every frame the specs read the body
 // on (tests/e2e/wisp-ribbon.spec.ts, tests/e2e/wisp-surge.spec.ts): at least
-// 49 core and 39 outer pixels a Wisp; of the core, 0.43 at the least in its
-// color, always more than are white (5 times as many at the least); of the
-// outer light, 0.85 at the least showing its pair, and none any other pair
-// asked about. About half of each leaves room for the ribbon's shape and the
-// board under it.
+// 49 core and 39 outer pixels a Wisp; of the core, 0.42 at the least in its
+// color, always more than are white (2.2 times as many at the least); of the
+// outer light, 0.83 at the least showing its pair, and none any other pair
+// asked about. Drawn wrong — the core white, no ribbon, the outer light in
+// the wrong level's colors or in the blur's alone — the core's share in its
+// color, or the outer light's showing its pair, falls to 0, or a pair asked
+// about shows on 0.98 at the least. Each minimum share sits about halfway
+// down from what is drawn right, leaving room for the ribbon's shape and the
+// board under it; the stray share's maximum just above none.
 const RIBBON_MIN_CORE_PIXELS = 20;
 const RIBBON_MIN_OUTER_PIXELS = 15;
 const RIBBON_CORE_MIN_SHARE = 0.25;
@@ -110,9 +117,9 @@ const HEAD_DOT_OWN_CLEAR_CELLS = 1.3;
 const HEAD_DOT_WHITE_MIN = 235;
 // Measured at device pixel ratio 1 over the HEAD_DOT_FRAMES frames each
 // spec reads the heads on: the most white pixels ahead of a head on any of
-// them is 11 at the least with the dot drawn, and 1 at the most with the dot
-// left out (the lightning's end on the head) or drawn down the ribbon. About
-// half of the least.
+// them is 12 at the least with the dot drawn, and 2 at the most with the dot
+// left out (the lightning's end on the head) or drawn down the ribbon, its
+// blur and the lightning kept. About half of the least.
 const HEAD_DOT_MIN_PIXELS = 5;
 const HEAD_DOT_FRAMES = 12;
 const HEAD_DOT_FRAME_MS = 16;

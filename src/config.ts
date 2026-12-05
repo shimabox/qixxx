@@ -456,7 +456,8 @@ export const HUD_ROW_GAP_PX = 8;
 
 // Neon glow (docs/plan.md §1/§6 M5). Applied only to a handful of
 // small/bounded-count draw calls per frame (marker, Igniter, Embers, the
-// in-progress line; the Wisp's ribbon has its own, WISP_*_BLUR_CELLS) —
+// in-progress line; the Wisp's ribbon fakes its blur with layered strokes,
+// WISP_*_HALO_*) —
 // never to the bulk BORDER/CLAIMED field fill (tens of thousands of cells),
 // to keep the per-frame cost of ctx.shadowBlur negligible and 60fps intact
 // (docs/plan.md §7.3).
@@ -474,9 +475,9 @@ export const GLOW_BLUR_FIELD_EDGE = 10; // px, for the single cached outer-borde
 // WISP_TRAIL_FAST_AT_MULTIPLIER up, mixed linearly between.
 export const COLOR_WISP_TRAIL_FAST = '#ffd6f5'; // Whitish pink
 export const WISP_TRAIL_FAST_AT_MULTIPLIER = 3.0; // the fastest stage's multiplier (STAGE_TABLE)
-// The body, stroked twice along the curve with round caps and joins: a wide,
-// faint outer glow, then the core with a soft blur (shadowBlur). On surge
-// levels 1 and 2 the glow is wider and stronger and the core's blur larger.
+// The body, stroked along the curve with round caps and joins: a wide, faint
+// outer glow, then the core with a soft blur. On surge levels 1 and 2 the
+// glow is wider and stronger and the core's blur larger.
 // Half the glow's width (1.3 cells) is what the hit cells' centers are kept
 // inside: every one lies within 1.0 cell of the curve (wispShape.test.ts).
 export const WISP_GLOW_WIDTH_CELLS = 2.6;
@@ -487,6 +488,17 @@ export const WISP_CORE_WIDTH_CELLS = 1.6;
 export const WISP_CORE_ALPHA = 0.95;
 export const WISP_CORE_BLUR_CELLS = 1.0;
 export const WISP_CORE_SURGE_BLUR_CELLS = 1.6;
+// The core's blur is drawn without shadowBlur: under the core, the same curve
+// is stroked three times in the blur's color, each WISP_CORE_WIDTH_CELLS
+// plus the blur (WISP_CORE_BLUR_CELLS or WISP_CORE_SURGE_BLUR_CELLS) times
+// WISP_CORE_HALO_SCALE_n wide at WISP_CORE_HALO_ALPHA_n — wider and fainter
+// outward, so the three together fall off like the blur they replace.
+export const WISP_CORE_HALO_SCALE_1 = 0.6;
+export const WISP_CORE_HALO_SCALE_2 = 1.2;
+export const WISP_CORE_HALO_SCALE_3 = 2.0;
+export const WISP_CORE_HALO_ALPHA_1 = 0.22;
+export const WISP_CORE_HALO_ALPHA_2 = 0.12;
+export const WISP_CORE_HALO_ALPHA_3 = 0.06;
 // The curve: the recorded path cut at the tail's length, with points added
 // so no segment is longer than WISP_CURVE_MAX_SEGMENT_CELLS, then corner-cut
 // (1/4 and 3/4 of each segment) WISP_CURVE_SMOOTH_PASSES times, both ends
@@ -521,6 +533,16 @@ export const WISP_TIP_BLUR_MIN_CELLS = 0.4;
 export const WISP_TIP_SURGE_BLUR_MIN_CELLS = 0.6;
 export const WISP_TIP_BLUR_RANGE_CELLS = 1.4;
 export const WISP_TIP_REDUCED_RADIUS_CELLS = 0.6;
+// The dot's blur is drawn without shadowBlur: under the dot, three circles in
+// the blur's color, each of the dot's radius plus its blur (the flicker's or
+// the flash's) times WISP_TIP_HALO_SCALE_n, at WISP_TIP_HALO_ALPHA_n — larger
+// and fainter outward, following the blur as it flickers.
+export const WISP_TIP_HALO_SCALE_1 = 0.3;
+export const WISP_TIP_HALO_SCALE_2 = 0.6;
+export const WISP_TIP_HALO_SCALE_3 = 1.0;
+export const WISP_TIP_HALO_ALPHA_1 = 0.22;
+export const WISP_TIP_HALO_ALPHA_2 = 0.12;
+export const WISP_TIP_HALO_ALPHA_3 = 0.06;
 // The head's ring: in each slot of WISP_RING_SLOT_FRAMES frames, a ring
 // shows with WISP_RING_CHANCE, growing from WISP_RING_FROM_RADIUS_CELLS to
 // WISP_RING_TO_RADIUS_CELLS over the slot while it fades from

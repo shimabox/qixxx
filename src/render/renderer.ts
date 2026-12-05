@@ -18,7 +18,6 @@ import { drawHintMarks, type HintMarkShapes } from './hintLayer';
 import { drawStartCue, startCueLineWidth, startCueRing, type StartCueRing } from './startCueLayer';
 import {
   resampleCurve,
-  wispBlurPx,
   wispBodyStyle,
   wispBolt,
   wispColors,
@@ -90,7 +89,19 @@ import {
   WISP_BOLT_STEP_CELLS,
   WISP_BOLT_WIDTH_CELLS,
   WISP_CORE_ALPHA,
+  WISP_CORE_HALO_ALPHA_1,
+  WISP_CORE_HALO_ALPHA_2,
+  WISP_CORE_HALO_ALPHA_3,
+  WISP_CORE_HALO_SCALE_1,
+  WISP_CORE_HALO_SCALE_2,
+  WISP_CORE_HALO_SCALE_3,
   WISP_CORE_WIDTH_CELLS,
+  WISP_TIP_HALO_ALPHA_1,
+  WISP_TIP_HALO_ALPHA_2,
+  WISP_TIP_HALO_ALPHA_3,
+  WISP_TIP_HALO_SCALE_1,
+  WISP_TIP_HALO_SCALE_2,
+  WISP_TIP_HALO_SCALE_3,
   WISP_RING_WIDTH_CELLS,
   EMBER_RADIUS_CELLS,
   EMBER_CORE_RADIUS_CELLS,
@@ -155,8 +166,6 @@ export class Renderer {
   // call Math.round() in their per-cell hot loops (see buildCellBoundaries()
   // below for why this exists and how it's indexed at each call site).
   private readonly cellBoundaries: Float64Array;
-  // The constructor's device pixel ratio, for the Wisp's blurs (wispBlurPx()).
-  private readonly dpr: number;
   // Fill reveal (only while an FxFrame is passed to render()): every cell's
   // state as drawn on the previous frame, so the frame a claim arrives on can
   // tell which cells just became claimed. `revealDistance` holds, for those
@@ -201,7 +210,6 @@ export class Renderer {
     // draw call below keeps using the same logical (grid-cell * RENDER_SCALE)
     // coordinate system — nothing downstream needs to know DPR exists.
     const dpr = window.devicePixelRatio || 1;
-    this.dpr = dpr;
     this.canvas.width = CANVAS_WIDTH * dpr;
     this.canvas.height = CANVAS_HEIGHT * dpr;
 
@@ -731,18 +739,24 @@ export class Renderer {
     ctx.lineJoin = 'round';
     // Opaque color strings through ctx.globalAlpha, never a new rgba()
     // string per frame (docs/plan.md §13.3 P3).
+    // The glow, the core's blur and the core all stroke the same path, traced once.
+    this.traceCells(curve);
     ctx.globalAlpha = style.glowAlpha;
     ctx.strokeStyle = colors.glow;
     ctx.lineWidth = style.glowWidth * S;
-    this.strokeCells(curve);
+    ctx.stroke();
 
-    ctx.shadowColor = colors.coreBlur;
-    ctx.shadowBlur = wispBlurPx(style.coreBlur, this.dpr);
+    // The core's blur without shadowBlur: three wider, fainter strokes under
+    // the core, their spread following the level's blur (style.coreBlur).
+    ctx.strokeStyle = colors.coreBlur;
+    this.strokeCoreHalo(style.coreBlur, WISP_CORE_HALO_SCALE_3, WISP_CORE_HALO_ALPHA_3);
+    this.strokeCoreHalo(style.coreBlur, WISP_CORE_HALO_SCALE_2, WISP_CORE_HALO_ALPHA_2);
+    this.strokeCoreHalo(style.coreBlur, WISP_CORE_HALO_SCALE_1, WISP_CORE_HALO_ALPHA_1);
+
     ctx.globalAlpha = WISP_CORE_ALPHA;
     ctx.strokeStyle = colors.core;
     ctx.lineWidth = WISP_CORE_WIDTH_CELLS * S;
-    this.strokeCells(curve);
-    ctx.shadowBlur = 0;
+    ctx.stroke();
 
     const points = resampleCurve(curve, WISP_BOLT_STEP_CELLS, state.points);
     const bolt = wispBolt(points, WISP_BOLT_AMPLITUDE_CELLS, this.frameCount, seed, this.reducedMotion, state.bolt);
@@ -763,14 +777,35 @@ export class Renderer {
       ctx.arc(hx, hy, tip.ring.radius * S, 0, Math.PI * 2);
       ctx.stroke();
     }
+    // The dot's blur without shadowBlur: three larger, fainter circles under
+    // the dot, their spread following this frame's blur (tip.dotBlur).
+    ctx.fillStyle = colors.tipBlur;
+    this.fillTipHalo(hx, hy, tip.dotRadius, tip.dotBlur, WISP_TIP_HALO_SCALE_3, WISP_TIP_HALO_ALPHA_3);
+    this.fillTipHalo(hx, hy, tip.dotRadius, tip.dotBlur, WISP_TIP_HALO_SCALE_2, WISP_TIP_HALO_ALPHA_2);
+    this.fillTipHalo(hx, hy, tip.dotRadius, tip.dotBlur, WISP_TIP_HALO_SCALE_1, WISP_TIP_HALO_ALPHA_1);
     ctx.globalAlpha = 1;
-    ctx.shadowColor = colors.tipBlur;
-    ctx.shadowBlur = wispBlurPx(tip.dotBlur, this.dpr);
     ctx.fillStyle = COLOR_WISP_TIP;
     ctx.beginPath();
     ctx.arc(hx, hy, tip.dotRadius * S, 0, Math.PI * 2);
     ctx.fill();
     ctx.restore();
+  }
+
+  // Strokes the current path (the ribbon's curve) as one layer of the core's
+  // blur: the core's width plus `blur` (cells) times `scale`, at `alpha`.
+  private strokeCoreHalo(blur: number, scale: number, alpha: number): void {
+    this.ctx.globalAlpha = alpha;
+    this.ctx.lineWidth = (WISP_CORE_WIDTH_CELLS + blur * scale) * RENDER_SCALE;
+    this.ctx.stroke();
+  }
+
+  // Fills one layer of the head dot's blur at (x, y) (px): a circle of the
+  // dot's `radius` plus `blur` (both cells) times `scale`, at `alpha`.
+  private fillTipHalo(x: number, y: number, radius: number, blur: number, scale: number, alpha: number): void {
+    this.ctx.globalAlpha = alpha;
+    this.ctx.beginPath();
+    this.ctx.arc(x, y, (radius + blur * scale) * RENDER_SCALE, 0, Math.PI * 2);
+    this.ctx.fill();
   }
 
   // The renderer's own state for the Wisp whose trail array is `trail`.
@@ -800,11 +835,17 @@ export class Renderer {
   // Strokes a flat curve in cells, each point at its cell-center position on
   // the canvas ((x + 0.5) * RENDER_SCALE, as drawField() places a cell).
   private strokeCells(pts: readonly number[]): void {
+    this.traceCells(pts);
+    this.ctx.stroke();
+  }
+
+  // Starts a new path along a flat curve in cells (as strokeCells() places
+  // each point), for one or more strokes.
+  private traceCells(pts: readonly number[]): void {
     const S = RENDER_SCALE;
     this.ctx.beginPath();
     this.ctx.moveTo((pts[0] + 0.5) * S, (pts[1] + 0.5) * S);
     for (let i = 2; i < pts.length; i += 2) this.ctx.lineTo((pts[i] + 0.5) * S, (pts[i + 1] + 0.5) * S);
-    this.ctx.stroke();
   }
 
   // Draws each Ember (border-patrol enemy) as a ~2x2-cell "ember" — a bright
