@@ -70,15 +70,30 @@ export function drawnBoardGame(sources: BoardSources): Game {
 }
 
 /**
+ * Whether the board on screen draws its Wisps: not on the live Title
+ * screen's still board (the run about to start, with no Title demo and no
+ * ranking replay shown), where the Wisps have not moved yet. The Title
+ * demo's board, a ranking replay's (whose live run waits on Title behind
+ * it) and the live run from its first played frame on draw them.
+ */
+export function boardDrawsWisps(sources: BoardSources): boolean {
+  const replayShown = sources.viewMode === 'replay' && sources.replay !== null;
+  return replayShown || sources.live.getStatus() !== 'title' || shownTitleDemoEngine(sources) !== null;
+}
+
+/**
  * The Wisps to draw for `game`, the board on screen (live, a replay or the
- * Title demo): each Wisp's own speed sets its trail's color, and the stage's
- * surge level its head's.
+ * Title demo): each Wisp's own speed sets its ribbon's core color, the
+ * stage's surge level its glow's, and the exact positions it passed through
+ * the ribbon's shape.
  */
 export function boardWispDraws(game: Game): WispDraw[] {
   return game.getWisps().map((wisp) => ({
     trail: wisp.getTrailRef(),
     speedMultiplier: wisp.getSpeedMultiplier(),
     surgeLevel: game.getWispSurgeLevel(),
+    path: wisp.getPathRef(),
+    pathOnTrailCount: wisp.getPathOnTrailCount(),
   }));
 }
 

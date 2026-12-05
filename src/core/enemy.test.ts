@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { Wisp } from './enemy';
-import { Point, UNCLAIMED } from './field';
-import { WISP_HISTORY_LENGTH, WISP_SPEED } from '../config';
+import { CLAIMED_FAST, Field, LINE, Point, UNCLAIMED } from './field';
+import { WISP_HISTORY_LENGTH, WISP_PATH_POINTS_PER_VISIT, WISP_SPEED, WISP_TURN_JITTER } from '../config';
 import { parseField, markerAt } from './fieldFixture';
 
 /**
@@ -245,5 +245,181 @@ describe('Wisp', () => {
     // With WISP_SPEED = 0.3, 12 ticks advance the head 3.6 cells to the
     // right, i.e. onto/through the two LINE cells without reflecting.
     expect(wisp.getPosition()).toEqual({ x: start.x + 4, y: start.y });
+  });
+});
+
+// The movement as it was before the Wisp kept its exact path: the same
+// heading jitter, swept step and reflections (enemy.ts's update()/tryStep()),
+// tracking only `pos`, `angle` and the distinct-cell history. The record of
+// the exact path must leave all of these as they were.
+class ReferenceWisp {
+  pos: { x: number; y: number };
+  angle: number;
+  history: Point[];
+  constructor(
+    start: Point,
+    private readonly rng: () => number,
+    initialAngle: number | undefined,
+    private readonly speed: number
+  ) {
+    this.pos = { x: start.x, y: start.y };
+    this.angle = initialAngle ?? rng() * Math.PI * 2;
+    this.history = [{ x: Math.round(start.x), y: Math.round(start.y) }];
+  }
+  update(field: Field): void {
+    this.angle += (this.rng() * 2 - 1) * WISP_TURN_JITTER;
+    const dx = Math.cos(this.angle) * WISP_SPEED * this.speed;
+    const dy = Math.sin(this.angle) * WISP_SPEED * this.speed;
+    const step = this.tryStep(field, dx, dy) ?? this.tryStep(field, -dx, dy) ?? this.tryStep(field, dx, -dy) ?? this.tryStep(field, -dx, -dy);
+    if (step) {
+      this.pos = { x: step.x, y: step.y };
+      this.angle = step.angle;
+    }
+    const cx = Math.round(this.pos.x);
+    const cy = Math.round(this.pos.y);
+    if (this.history[0].x !== cx || this.history[0].y !== cy) {
+      this.history.unshift({ x: cx, y: cy });
+      if (this.history.length > WISP_HISTORY_LENGTH) this.history.length = WISP_HISTORY_LENGTH;
+    }
+  }
+  private tryStep(field: Field, dx: number, dy: number) {
+    const steps = Math.max(1, Math.ceil(Math.max(Math.abs(dx), Math.abs(dy)) / 0.5));
+    for (let i = 1; i <= steps; i++) {
+      const state = field.getAt(Math.round(this.pos.x + (dx * i) / steps), Math.round(this.pos.y + (dy * i) / steps));
+      if (state !== UNCLAIMED && state !== LINE) return null;
+    }
+    return { x: this.pos.x + dx, y: this.pos.y + dy, angle: Math.atan2(dy, dx) };
+  }
+}
+
+/** A deterministic rng (a fixed linear congruential sequence). */
+function lcg(seed: number): () => number {
+  let state = seed;
+  return () => {
+    state = (state * 1103515245 + 12345) & 0x7fffffff;
+    return state / 0x7fffffff;
+  };
+}
+
+/** A field of `width` x `height` whose only open cells are the `open` rectangle (inclusive). */
+function boxField(width: number, height: number, open: { x0: number; y0: number; x1: number; y1: number }): Field {
+  const field = new Field(width, height);
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      const inside = x >= open.x0 && x <= open.x1 && y >= open.y0 && y <= open.y1;
+      field.set({ x, y }, inside ? UNCLAIMED : CLAIMED_FAST);
+    }
+  }
+  return field;
+}
+
+/** Every trail cell has a recorded point that rounds into it, within the points that belong to the trail. */
+function expectEveryTrailCellHasAPoint(wisp: Wisp, label: string): void {
+  const path = wisp.getPathRef();
+  const onTrail = path.slice(0, wisp.getPathOnTrailCount());
+  for (const cell of wisp.getTrail()) {
+    const found = onTrail.some((p) => Math.round(p.x) === cell.x && Math.round(p.y) === cell.y);
+    expect(found, `${label}: cell ${cell.x},${cell.y}`).toBe(true);
+  }
+}
+
+describe('Wisp path record (getPathRef)', () => {
+  const MAX_POINTS = (WISP_HISTORY_LENGTH + 1) * WISP_PATH_POINTS_PER_VISIT;
+
+  const CASES = [
+    { name: 'a wide field', field: () => boxField(80, 60, { x0: 1, y0: 1, x1: 78, y1: 58 }), start: { x: 40, y: 30 } },
+    { name: 'a 12 x 6 pen', field: () => boxField(30, 20, { x0: 5, y0: 5, x1: 16, y1: 10 }), start: { x: 10, y: 7 } },
+    { name: 'a one-cell-wide corridor', field: () => boxField(50, 9, { x0: 1, y0: 4, x1: 48, y1: 4 }), start: { x: 25, y: 4 } },
+  ];
+  const SPEEDS = [0.7, 1, 3, 3.9];
+
+  for (const c of CASES) {
+    for (const speed of SPEEDS) {
+      it(`leaves the movement as it was, keeps a point in every trail cell and stays within its cap: ${c.name}, x${speed}`, () => {
+        const field = c.field();
+        const wisp = new Wisp(c.start, lcg(17), undefined, speed);
+        const reference = new ReferenceWisp(c.start, lcg(17), undefined, speed);
+        for (let tick = 0; tick < 2000; tick++) {
+          wisp.update(field);
+          reference.update(field);
+          expect(wisp.getPosition()).toEqual({ x: Math.round(reference.pos.x), y: Math.round(reference.pos.y) });
+          expect(wisp.getTrail()).toEqual(reference.history);
+          const path = wisp.getPathRef();
+          expect(path[0]).toEqual(reference.pos);
+          expect(path.length).toBeLessThanOrEqual(MAX_POINTS);
+          expect(wisp.getPathOnTrailCount()).toBeLessThanOrEqual(path.length);
+          if (tick % 50 === 0) expectEveryTrailCellHasAPoint(wisp, `tick ${tick}`);
+        }
+        expectEveryTrailCellHasAPoint(wisp, 'end');
+      });
+    }
+  }
+
+  it('starts with the start position alone', () => {
+    const wisp = new Wisp({ x: 20, y: 20 }, () => 0.5, 0);
+    expect(wisp.getPathRef()).toEqual([{ x: 20, y: 20 }]);
+    expect(wisp.getPathOnTrailCount()).toBe(1);
+  });
+
+  it('adds nothing on a tick that leaves the head where it was', () => {
+    // At x0 every step lands where it started.
+    const field = boxField(5, 5, { x0: 1, y0: 1, x1: 3, y1: 3 });
+    const wisp = new Wisp({ x: 2, y: 2 }, lcg(3), undefined, 0);
+    for (let tick = 0; tick < 20; tick++) wisp.update(field);
+    expect(wisp.getPathRef()).toEqual([{ x: 2, y: 2 }]);
+  });
+
+  it('keeps each visit\'s entry point and its latest points, WISP_PATH_POINTS_PER_VISIT at most', () => {
+    expect(WISP_PATH_POINTS_PER_VISIT).toBe(8);
+    // Straight along +x at x0.1: 0.03 cells a tick, ~33 ticks per cell.
+    const field = boxField(40, 9, { x0: 1, y0: 1, x1: 38, y1: 7 });
+    const wisp = new Wisp({ x: 5, y: 4 }, () => 0.5, 0, 0.1);
+    const xs: number[] = [5];
+    for (let tick = 0; tick < 25; tick++) {
+      wisp.update(field);
+      xs.push(5 + (tick + 1) * 0.03);
+    }
+    // Ticks 1-16 are in cell 5 (x < 5.5), ticks 17-25 in cell 6.
+    const inCell5 = xs.filter((x) => Math.round(x) === 5);
+    const inCell6 = xs.filter((x) => Math.round(x) === 6);
+    const path = wisp.getPathRef().map((p) => p.x);
+    const want = [
+      ...inCell6.slice(-7).reverse(),
+      inCell6[0],
+      ...inCell5.slice(-7).reverse(),
+      inCell5[0],
+    ];
+    expect(path).toHaveLength(16);
+    path.forEach((x, i) => expect(x).toBeCloseTo(want[i], 9));
+    expect(wisp.getPathOnTrailCount()).toBe(16);
+  });
+
+  it('keeps the visit that last left the trail, beyond getPathOnTrailCount(), and drops older ones', () => {
+    const field = boxField(80, 9, { x0: 1, y0: 1, x1: 78, y1: 7 });
+    const wisp = new Wisp({ x: 5, y: 4 }, () => 0.5, 0);
+    for (let tick = 0; tick < 60; tick++) wisp.update(field);
+    const trail = wisp.getTrail();
+    expect(trail).toHaveLength(WISP_HISTORY_LENGTH);
+    const path = wisp.getPathRef();
+    const onTrail = wisp.getPathOnTrailCount();
+    expect(onTrail).toBeLessThan(path.length);
+    const tailCell = trail[trail.length - 1];
+    // The rest is the one cell just behind the trail's last cell.
+    for (const p of path.slice(onTrail)) {
+      expect(Math.round(p.x)).toBe(tailCell.x - 1);
+      expect(Math.round(p.y)).toBe(tailCell.y);
+    }
+  });
+
+  it('keeps a point in all 10 trail cells of a one-cell-wide corridor crossed at 0.03 cells a tick on EASY (x0.7)', () => {
+    // Heading nearly straight across the corridor: cos(angle) * 0.3 * 0.7 = 0.03.
+    const speed = 0.7;
+    const angle = Math.acos(0.03 / (WISP_SPEED * speed));
+    const field = boxField(60, 9, { x0: 1, y0: 4, x1: 58, y1: 4 });
+    const wisp = new Wisp({ x: 3, y: 4 }, () => 0.5, angle, speed);
+    for (let tick = 0; tick < 300; tick++) wisp.update(field);
+    expect(wisp.getTrail()).toHaveLength(10);
+    expectEveryTrailCellHasAPoint(wisp, 'corridor');
+    expect(wisp.getPathRef().length).toBeLessThanOrEqual(MAX_POINTS);
   });
 });

@@ -2,6 +2,7 @@ import { GameSession, SessionInput } from './core/session';
 import { ReplayEngine } from './core/replayEngine';
 import {
   activeBoardSession,
+  boardDrawsWisps,
   boardFxFrame,
   boardWispDraws,
   BoardSources,
@@ -167,6 +168,8 @@ declare global {
        * cue's rings, and the head color of every Wisp drawn.
        */
       getWispSurgeDraw: () => { rings: SurgeCueRing[]; headColors: string[] };
+      /** The curve every Wisp's ribbon was drawn along on the last frame, head first (logical canvas px). */
+      getWispRibbons: () => Array<Array<{ x: number; y: number }>>;
       /** The live run is paused (src/pause.ts). */
       isPaused: () => boolean;
       /** How many live ticks have passed the core a confirm, from the page load. */
@@ -1221,6 +1224,7 @@ function init(): void {
       };
     },
     getWispSurgeDraw: () => ({ rings: renderer.getLastSurgeRings(), headColors: renderer.getLastWispHeadColors() }),
+    getWispRibbons: () => renderer.getLastWispRibbons(),
     isPaused: () => pauseControl.isPaused(),
     getConfirmCount: () => liveConfirmCount,
     getPlayLog: () => playLog.list(),
@@ -2386,13 +2390,15 @@ function renderFrame(): void {
     );
   }
   renderer.setFxAvoidBand(fxFrame && (fxFrame.stageTitle || fxFrame.claimTags.length > 0) ? hintBarAvoidBand() : null);
+  renderer.setReducedMotion(reducedMotion);
 
   renderer.render(
     boardGame.getField(),
     boardGame.getMarker().getPosition(),
-    // Each Wisp's own speed sets its trail's color, and the stage's surge
-    // level its head's, on whichever board is drawn.
-    boardWispDraws(boardGame),
+    // Each Wisp's own speed sets its ribbon's core color, and the stage's
+    // surge level its glow's, on whichever board is drawn — none on the live
+    // Title screen's still board (src/replayView.ts's boardDrawsWisps()).
+    boardDrawsWisps(boardSources()) ? boardWispDraws(boardGame) : [],
     boardGame.getEmbers(),
     boardGame.getIgniterPosition(),
     markerVisible,

@@ -179,6 +179,12 @@ export const WISP_TURN_JITTER = 0.2; // max random heading change per tick, radi
 // The trail records the head's grid cell each time it changes, so it always
 // spans this many *distinct* cells (8-12 per docs/plan.md §4.3).
 export const WISP_HISTORY_LENGTH = 10;
+// The Wisp also records the exact positions its head passes through
+// (Wisp.getPathRef(), drawing only — the ribbon follows them): per visit to
+// a trail cell, the position it entered at plus its latest positions, this
+// many at most. Kept for the current trail and the one visit that last left
+// it, so never more than (WISP_HISTORY_LENGTH + 1) times this many.
+export const WISP_PATH_POINTS_PER_VISIT = 8;
 
 // Wisp surge (src/core/wispSurge.ts, NORMAL from WISP_SURGE_FIRST_STAGE on):
 // the closer a stage's occupancy gets to its goal, the faster its Wisps. Past
@@ -335,9 +341,9 @@ export const COLOR_CLAIMED_SLOW = '#ff1555'; // Neon red/pink
 export const COLOR_GRID_LINE = 'rgba(255, 255, 255, 0.1)'; // Subtle grid
 export const COLOR_LINE = '#ffe066'; // Neon yellow - in-progress line
 export const COLOR_MARKER = '#ffffff'; // Marker (player) - bright white
-export const COLOR_WISP_HEAD = '#b967ff'; // Neon purple - Wisp head
-// The Wisp head at surge levels 1 and 2 (WISP_SURGE_*): pinks, apart from
-// the Embers' orange and dark red.
+export const COLOR_WISP_HEAD = '#b967ff'; // Neon purple - the Wisp's own color (its ribbon at x1)
+// The Wisp's surge color at levels 1 and 2 (WISP_SURGE_*: its ribbon's glow,
+// blur and head ring): pinks, apart from the Embers' orange and dark red.
 export const COLOR_WISP_HEAD_SURGE_1 = '#ff6ad5';
 export const COLOR_WISP_HEAD_SURGE_2 = '#ff3d81';
 export const COLOR_EMBER = '#ff8c1a'; // Neon orange - Ember (border patrol)
@@ -449,34 +455,111 @@ export const HUD_WORST_CASE_STATS_TEXT =
 export const HUD_ROW_GAP_PX = 8;
 
 // Neon glow (docs/plan.md §1/§6 M5). Applied only to a handful of
-// small/bounded-count draw calls per frame (marker, Wisp head, Igniter,
-// Embers, the in-progress line) — never to the bulk BORDER/CLAIMED field
-// fill (tens of thousands of cells), to keep the per-frame cost of
-// ctx.shadowBlur negligible and 60fps intact (docs/plan.md §7.3).
-export const GLOW_BLUR_ENTITY = 6; // px, for marker/Wisp head/Igniter/Embers
+// small/bounded-count draw calls per frame (marker, Igniter, Embers, the
+// in-progress line; the Wisp's ribbon fakes its blur with layered strokes,
+// WISP_*_HALO_*) —
+// never to the bulk BORDER/CLAIMED field fill (tens of thousands of cells),
+// to keep the per-frame cost of ctx.shadowBlur negligible and 60fps intact
+// (docs/plan.md §7.3).
+export const GLOW_BLUR_ENTITY = 6; // px, for marker/Igniter/Embers
 export const GLOW_BLUR_LINE = 4; // px, for in-progress LINE cells
 export const GLOW_BLUR_FIELD_EDGE = 10; // px, for the single cached outer-border glow pass
 
-// Wisp trail afterimage fade (docs/plan.md §6 M5 "Wispの残像表現の強化"):
-// each successively older trail cell is drawn more transparent, from
-// WISP_TRAIL_ALPHA_NEAR (just behind the head) down to WISP_TRAIL_ALPHA_FAR
-// (oldest cell), interpolated linearly across the trail's length. Every
-// cell the trail can hit is drawn (src/render/wispShape.ts) — the cells
-// between two trail points take a value between theirs — and even the
-// oldest is plainly visible, since all of it is deadly.
-export const WISP_TRAIL_ALPHA_NEAR = 0.8;
-export const WISP_TRAIL_ALPHA_FAR = 0.35;
-// A faint glow of the trail's own color around its cells, WISP_TRAIL_GLOW_CELLS
-// wide on each side at WISP_TRAIL_GLOW_ALPHA_RATIO of the cells' opacity, so the
-// trail reads thicker than a line. Drawing only: the cells themselves are
-// the part that hits, and the glow stays clearly fainter than them.
-export const WISP_TRAIL_GLOW_CELLS = 0.5;
-export const WISP_TRAIL_GLOW_ALPHA_RATIO = 0.35;
-// The trail's color follows the Wisp's speed multiplier: COLOR_WISP_HEAD at
-// x1, COLOR_WISP_TRAIL_FAST from WISP_TRAIL_FAST_AT_MULTIPLIER up, mixed
-// linearly between. The head keeps COLOR_WISP_HEAD.
+// The Wisp is drawn as a ribbon of light along the exact positions its head
+// passed through (Wisp.getPathRef(); src/render/wispShape.ts builds the
+// shape, src/render/renderer.ts's drawWisp() paints it). Lengths are in
+// cells (RENDER_SCALE px each), times in rendered frames.
+//
+// The ribbon's core is the color of the Wisp's speed (wispTrailColor()):
+// COLOR_WISP_HEAD at x1, COLOR_WISP_TRAIL_FAST from
+// WISP_TRAIL_FAST_AT_MULTIPLIER up, mixed linearly between.
 export const COLOR_WISP_TRAIL_FAST = '#ffd6f5'; // Whitish pink
 export const WISP_TRAIL_FAST_AT_MULTIPLIER = 3.0; // the fastest stage's multiplier (STAGE_TABLE)
+// The body, stroked along the curve with round caps and joins: a wide, faint
+// outer glow, then the core with a soft blur. On surge levels 1 and 2 the
+// glow is wider and stronger and the core's blur larger.
+// Half the glow's width (1.3 cells) is what the hit cells' centers are kept
+// inside: every one lies within 1.0 cell of the curve (wispShape.test.ts).
+export const WISP_GLOW_WIDTH_CELLS = 2.6;
+export const WISP_GLOW_ALPHA = 0.25;
+export const WISP_GLOW_SURGE_WIDTH_CELLS = 3.0;
+export const WISP_GLOW_SURGE_ALPHA = 0.4;
+export const WISP_CORE_WIDTH_CELLS = 1.6;
+export const WISP_CORE_ALPHA = 0.95;
+export const WISP_CORE_BLUR_CELLS = 1.0;
+export const WISP_CORE_SURGE_BLUR_CELLS = 1.6;
+// The core's blur is drawn without shadowBlur: under the core, the same curve
+// is stroked three times in the blur's color, each WISP_CORE_WIDTH_CELLS
+// plus the blur (WISP_CORE_BLUR_CELLS or WISP_CORE_SURGE_BLUR_CELLS) times
+// WISP_CORE_HALO_SCALE_n wide at WISP_CORE_HALO_ALPHA_n — wider and fainter
+// outward, so the three together fall off like the blur they replace.
+export const WISP_CORE_HALO_SCALE_1 = 0.6;
+export const WISP_CORE_HALO_SCALE_2 = 1.2;
+export const WISP_CORE_HALO_SCALE_3 = 2.0;
+export const WISP_CORE_HALO_ALPHA_1 = 0.22;
+export const WISP_CORE_HALO_ALPHA_2 = 0.12;
+export const WISP_CORE_HALO_ALPHA_3 = 0.06;
+// The curve: the recorded path cut at the tail's length, with points added
+// so no segment is longer than WISP_CURVE_MAX_SEGMENT_CELLS, then corner-cut
+// (1/4 and 3/4 of each segment) WISP_CURVE_SMOOTH_PASSES times, both ends
+// kept. When a cell leaves the trail, the tail's length moves
+// WISP_TAIL_EASE of the way to the new trail's length each frame instead of
+// dropping a whole cell at once (never shorter than the trail).
+export const WISP_CURVE_MAX_SEGMENT_CELLS = 0.5;
+export const WISP_CURVE_SMOOTH_PASSES = 2;
+export const WISP_TAIL_EASE = 0.2;
+// The lightning inside the ribbon: a white zigzag through points taken every
+// WISP_BOLT_STEP_CELLS along the curve, each pushed sideways by up to
+// WISP_BOLT_AMPLITUDE_CELLS (the head's point stays put). Its shape eases
+// into the next one over WISP_BOLT_PERIOD_FRAMES (smoothstep).
+export const COLOR_WISP_BOLT = '#ffffff';
+export const WISP_BOLT_WIDTH_CELLS = 0.32;
+export const WISP_BOLT_ALPHA = 0.95;
+export const WISP_BOLT_STEP_CELLS = 0.8;
+export const WISP_BOLT_AMPLITUDE_CELLS = 0.5;
+export const WISP_BOLT_PERIOD_FRAMES = 6;
+// The head's white dot: every WISP_TIP_FLICKER_FRAMES its radius takes a new
+// value between WISP_TIP_RADIUS_MIN_CELLS and that plus
+// WISP_TIP_RADIUS_RANGE_CELLS, and its blur a new value from
+// WISP_TIP_BLUR_MIN_CELLS (white blur, level 0) or
+// WISP_TIP_SURGE_BLUR_MIN_CELLS (the level's color) up by
+// WISP_TIP_BLUR_RANGE_CELLS. With reduced motion, the radius stays
+// WISP_TIP_REDUCED_RADIUS_CELLS and the blur at the middle of its range.
+export const COLOR_WISP_TIP = '#ffffff';
+export const WISP_TIP_FLICKER_FRAMES = 3;
+export const WISP_TIP_RADIUS_MIN_CELLS = 0.45;
+export const WISP_TIP_RADIUS_RANGE_CELLS = 0.3;
+export const WISP_TIP_BLUR_MIN_CELLS = 0.4;
+export const WISP_TIP_SURGE_BLUR_MIN_CELLS = 0.6;
+export const WISP_TIP_BLUR_RANGE_CELLS = 1.4;
+export const WISP_TIP_REDUCED_RADIUS_CELLS = 0.6;
+// The dot's blur is drawn without shadowBlur: under the dot, three circles in
+// the blur's color, each of the dot's radius plus its blur (the flicker's or
+// the flash's) times WISP_TIP_HALO_SCALE_n, at WISP_TIP_HALO_ALPHA_n — larger
+// and fainter outward, following the blur as it flickers.
+export const WISP_TIP_HALO_SCALE_1 = 0.3;
+export const WISP_TIP_HALO_SCALE_2 = 0.6;
+export const WISP_TIP_HALO_SCALE_3 = 1.0;
+export const WISP_TIP_HALO_ALPHA_1 = 0.22;
+export const WISP_TIP_HALO_ALPHA_2 = 0.12;
+export const WISP_TIP_HALO_ALPHA_3 = 0.06;
+// The head's ring: in each slot of WISP_RING_SLOT_FRAMES frames, a ring
+// shows with WISP_RING_CHANCE, growing from WISP_RING_FROM_RADIUS_CELLS to
+// WISP_RING_TO_RADIUS_CELLS over the slot while it fades from
+// WISP_RING_ALPHA to 0. For the slot's first WISP_FLASH_FRAMES frames the
+// dot flashes: radius WISP_FLASH_RADIUS_CELLS, shrinking
+// WISP_FLASH_SHRINK_CELLS a frame, with a WISP_FLASH_BLUR_CELLS blur. No
+// ring with reduced motion.
+export const WISP_RING_SLOT_FRAMES = 9;
+export const WISP_RING_CHANCE = 0.38;
+export const WISP_RING_FROM_RADIUS_CELLS = 0.7;
+export const WISP_RING_TO_RADIUS_CELLS = 2.2;
+export const WISP_RING_WIDTH_CELLS = 0.3;
+export const WISP_RING_ALPHA = 0.95;
+export const WISP_FLASH_FRAMES = 3;
+export const WISP_FLASH_RADIUS_CELLS = 0.95;
+export const WISP_FLASH_SHRINK_CELLS = 0.12;
+export const WISP_FLASH_BLUR_CELLS = 2.2;
 
 // Miss feedback (docs/plan.md §6 M5 "ミス時の簡易フィードバック"): the
 // marker blinks (alternates hidden/visible) every MISS_BLINK_INTERVAL_TICKS
@@ -930,14 +1013,6 @@ export const MARKER_GLOW_BLUR = 10; // px
 // signature doesn't need to change).
 export const MARKER_PULSE_AMPLITUDE = 0.12; // +/- fraction of the base radius
 export const MARKER_PULSE_SPEED = 0.025; // radians per rendered frame (~4s period at 60fps)
-
-// Wisp head, drawn as a bright core + softer halo circle (~4x4 cells across).
-// Only the head's own cell hits, so the drawn head is larger than what can
-// hit, never smaller. The afterimage trail behind it is per-cell fillRect
-// (see WISP_TRAIL_ALPHA_* above).
-export const WISP_HEAD_HALO_RADIUS_CELLS = 2.0;
-export const WISP_HEAD_CORE_RADIUS_CELLS = 1.1;
-export const WISP_HEAD_HALO_ALPHA = 0.35;
 
 // Ember, drawn as a bright core + halo circle (~2x2 cells across) with a
 // "flickering ember" animation: halo alpha (and implicitly the perceived

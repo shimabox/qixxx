@@ -16,19 +16,50 @@ import {
 } from './fxLayer';
 import { drawHintMarks, type HintMarkShapes } from './hintLayer';
 import { drawStartCue, startCueLineWidth, startCueRing, type StartCueRing } from './startCueLayer';
-import { wispHeadColor, wispTrailAlpha, wispTrailColor, wispTrailFillCells, wispTrailGlowAlpha } from './wispShape';
+import {
+  resampleCurve,
+  wispBodyStyle,
+  wispBolt,
+  wispColors,
+  wispHeadColor,
+  wispPathLength,
+  wispRibbonCurve,
+  wispSeed,
+  wispTailLength,
+  wispTip,
+  wispTrailColor,
+  wispTrailCurve,
+  type WispColors,
+  type WispPoint,
+} from './wispShape';
 import { drawSurgeRings, surgeCueLineWidth, surgeCueRings, type SurgeCueRing } from './surgeCueLayer';
 import type { WispSurgeLevel } from '../core/wispSurge';
 
 /**
  * One Wisp to draw: its trail (Wisp.getTrailRef()), speed multiplier
- * (Wisp.getSpeedMultiplier()) and the stage's surge level
- * (Game.getWispSurgeLevel(); 0 when omitted), which colors the head.
+ * (Wisp.getSpeedMultiplier()), the stage's surge level
+ * (Game.getWispSurgeLevel(); 0 when omitted), and the exact positions its
+ * head passed through (Wisp.getPathRef(), with Wisp.getPathOnTrailCount()
+ * of them on the current trail). Without a path, the ribbon joins the
+ * trail's cell centers instead.
  */
 export interface WispDraw {
   trail: ReadonlyArray<Readonly<Point>>;
   speedMultiplier: number;
   surgeLevel?: WispSurgeLevel;
+  path?: ReadonlyArray<Readonly<WispPoint>>;
+  pathOnTrailCount?: number;
+}
+
+// What the renderer keeps per Wisp between frames (keyed by its trail
+// array, which lives as long as the Wisp): the tail's length (eased toward
+// the trail's), and the arrays the shape is built in, reused every frame.
+interface WispDrawState {
+  tail: number | null;
+  frame: number;
+  curve: number[];
+  points: number[];
+  bolt: number[];
 }
 import {
   CANVAS_WIDTH,
@@ -47,14 +78,31 @@ import {
   GLOW_BLUR_ENTITY,
   GLOW_BLUR_LINE,
   GLOW_BLUR_FIELD_EDGE,
-  WISP_TRAIL_GLOW_CELLS,
   MARKER_DIAMOND_RADIUS_CELLS,
   MARKER_GLOW_BLUR,
   MARKER_PULSE_AMPLITUDE,
   MARKER_PULSE_SPEED,
-  WISP_HEAD_HALO_RADIUS_CELLS,
-  WISP_HEAD_CORE_RADIUS_CELLS,
-  WISP_HEAD_HALO_ALPHA,
+  COLOR_WISP_BOLT,
+  COLOR_WISP_TIP,
+  WISP_BOLT_ALPHA,
+  WISP_BOLT_AMPLITUDE_CELLS,
+  WISP_BOLT_STEP_CELLS,
+  WISP_BOLT_WIDTH_CELLS,
+  WISP_CORE_ALPHA,
+  WISP_CORE_HALO_ALPHA_1,
+  WISP_CORE_HALO_ALPHA_2,
+  WISP_CORE_HALO_ALPHA_3,
+  WISP_CORE_HALO_SCALE_1,
+  WISP_CORE_HALO_SCALE_2,
+  WISP_CORE_HALO_SCALE_3,
+  WISP_CORE_WIDTH_CELLS,
+  WISP_TIP_HALO_ALPHA_1,
+  WISP_TIP_HALO_ALPHA_2,
+  WISP_TIP_HALO_ALPHA_3,
+  WISP_TIP_HALO_SCALE_1,
+  WISP_TIP_HALO_SCALE_2,
+  WISP_TIP_HALO_SCALE_3,
+  WISP_RING_WIDTH_CELLS,
   EMBER_RADIUS_CELLS,
   EMBER_CORE_RADIUS_CELLS,
   EMBER_HALO_ALPHA_BASE,
@@ -140,10 +188,19 @@ export class Renderer {
   private startCueMinLineWidthPx = 0;
   private lastSurgeRings: SurgeCueRing[] = [];
   private lastHeadColors: string[] = [];
+  // The curves (cells) the last frame drew each Wisp's ribbon along — the
+  // per-Wisp arrays drawWisp() reuses, read before the next frame refills
+  // them — and the board's shake on that frame, for tests.
+  private readonly lastRibbonCurves: number[][] = [];
+  private lastRibbonShakeX = 0;
+  private lastRibbonShakeY = 0;
   private hintMarks: HintMarkShapes | null = null;
   private veilAlpha = 0;
   private lastVeilAlpha = 0;
   private readonly wispTrailColors = new Map<number, string>();
+  private readonly wispColorSets = new Map<string, readonly WispColors[]>();
+  private readonly wispStates = new WeakMap<object, WispDrawState>();
+  private reducedMotion = false;
 
   constructor(canvas: HTMLCanvasElement) {
     this.canvas = canvas;
@@ -273,14 +330,16 @@ export class Renderer {
     // render() parameter.
     const hasLineCells = this.drawField(field, fx !== undefined);
     this.drawFieldEdgeGlow();
+    this.lastRibbonCurves.length = 0;
+    this.lastRibbonShakeX = shaking ? fx.shake.x : 0;
+    this.lastRibbonShakeY = shaking ? fx.shake.y : 0;
     if (wisps) {
       // docs/plan.md §12.7/§4.2: stage n has n Wisps (2+ from stage 2); each
-      // gets its own afterimage trail + head, drawn independently.
-      for (const wisp of wisps) {
-        if (wisp.trail.length > 0) {
-          this.drawWisp(wisp.trail, wisp.speedMultiplier, wisp.surgeLevel ?? 0);
-        }
-      }
+      // gets its own ribbon, drawn independently, flickering apart from the
+      // others (wispSeed() of its place in the list).
+      wisps.forEach((wisp, i) => {
+        if (wisp.trail.length > 0) this.drawWisp(wisp, i);
+      });
     }
     this.lastHeadColors = wisps ? wisps.filter((w) => w.trail.length > 0).map((w) => wispHeadColor(w.surgeLevel ?? 0)) : [];
     if (embers && embers.length > 0) {
@@ -372,6 +431,15 @@ export class Renderer {
     return this.lastVeilAlpha;
   }
 
+  /**
+   * prefers-reduced-motion, from the next render() on: the Wisp's lightning
+   * holds one shape, its head dot keeps one size and its head ring is not
+   * drawn.
+   */
+  setReducedMotion(reduced: boolean): void {
+    this.reducedMotion = reduced;
+  }
+
   /** The in-play hint's ring or arrow for the next frames (src/render/hintLayer.ts), or null for none. */
   setHintMarks(shapes: HintMarkShapes | null): void {
     this.hintMarks = shapes;
@@ -405,9 +473,25 @@ export class Renderer {
     return this.lastSurgeRings.map((ring) => ({ ...ring, lineWidth }));
   }
 
-  /** The head color of every Wisp the last frame drew, in order, for tests. */
+  /** The surge level color (wispHeadColor()) of every Wisp the last frame drew, in order, for tests. */
   getLastWispHeadColors(): string[] {
     return [...this.lastHeadColors];
+  }
+
+  /**
+   * The curve every Wisp's ribbon was drawn along on the last frame, in
+   * order, head first (logical canvas px, the board's shake included), for
+   * tests.
+   */
+  getLastWispRibbons(): Array<Array<{ x: number; y: number }>> {
+    const S = RENDER_SCALE;
+    return this.lastRibbonCurves.map((curve) => {
+      const points: Array<{ x: number; y: number }> = [];
+      for (let i = 0; i < curve.length; i += 2) {
+        points.push({ x: (curve[i] + 0.5) * S + this.lastRibbonShakeX, y: (curve[i + 1] + 0.5) * S + this.lastRibbonShakeY });
+      }
+      return points;
+    });
   }
 
   /** Where the last frame drew the stage title and the claim tags (logical canvas px), for tests. */
@@ -621,75 +705,147 @@ export class Renderer {
     return color;
   }
 
-  // Draws the Wisp's afterimage trail (older history first, more transparent
-  // — docs/plan.md §6 M5 "Wispの残像表現の強化") followed by a glowing head,
-  // so the head is always painted on top and brightest. The trail covers
-  // every cell it can hit (src/render/wispShape.ts) — the cells between two
-  // trail points too, which a fast Wisp leaves — in a color that follows the
-  // Wisp's speed, over a fainter glow that makes it read thicker than a line.
-  private drawWisp(trail: ReadonlyArray<Readonly<Point>>, speedMultiplier: number, surgeLevel: WispSurgeLevel): void {
-    const cells = wispTrailFillCells(trail);
-    const count = trail.length;
-    this.ctx.save();
-    // An opaque color string painted through ctx.globalAlpha, rather than a
-    // new `rgba(r, g, b, alpha)` string per cell, every frame (docs/plan.md
-    // §13.3 P3).
-    this.ctx.fillStyle = this.wispTrailColorFor(speedMultiplier);
-
-    // The glow: each stretch of the trail (a trail point and the cells
-    // between it and the point before) is one path of cells grown by
-    // WISP_TRAIL_GLOW_CELLS on every side, filled once, so overlapping
-    // neighbors never pile their glow up. Drawing only.
-    const grow = WISP_TRAIL_GLOW_CELLS * RENDER_SCALE;
-    const size = RENDER_SCALE + grow * 2;
-    let stretch = -1;
-    for (const cell of cells) {
-      const at = Math.ceil(cell.at);
-      if (at !== stretch) {
-        if (stretch !== -1) this.ctx.fill();
-        stretch = at;
-        this.ctx.globalAlpha = wispTrailGlowAlpha(wispTrailAlpha(at, count));
-        this.ctx.beginPath();
-      }
-      this.ctx.rect(cell.x * RENDER_SCALE - grow, cell.y * RENDER_SCALE - grow, size, size);
+  // Which color each part of a Wisp takes (wispColors()) for its core color
+  // and surge level, built once per pair rather than every frame.
+  private wispColorsFor(core: string, level: WispSurgeLevel): WispColors {
+    let byLevel = this.wispColorSets.get(core);
+    if (byLevel === undefined) {
+      byLevel = [wispColors(core, 0), wispColors(core, 1), wispColors(core, 2)];
+      this.wispColorSets.set(core, byLevel);
     }
-    if (stretch !== -1) this.ctx.fill();
+    return byLevel[level];
+  }
 
-    // The cells themselves, which are what hits. Physical-pixel-snapped
-    // spans, same as drawField()'s cell fills and for the same reason
-    // (fractional devicePixelRatio seams).
-    for (const cell of cells) {
-      this.ctx.globalAlpha = wispTrailAlpha(cell.at, count);
-      const px = this.cellBoundaries[cell.x];
-      const py = this.cellBoundaries[cell.y];
-      const cw = this.cellBoundaries[cell.x + 1] - px;
-      const ch = this.cellBoundaries[cell.y + 1] - py;
-      this.ctx.fillRect(px, py, cw, ch);
+  // Draws one Wisp as a ribbon of light along the exact positions its head
+  // passed through (src/render/wispShape.ts builds every shape; this only
+  // paints them): a wide faint glow, the core with a soft blur, a white
+  // lightning zigzag inside, then the head's ring and white dot on top. The
+  // cells that hit are not drawn: their centers always lie inside the glow
+  // (wispShape.test.ts). `index` (its place in the list) keeps each Wisp's
+  // flicker and rings apart from the others'.
+  private drawWisp(wisp: WispDraw, index: number): void {
+    const S = RENDER_SCALE;
+    const level = wisp.surgeLevel ?? 0;
+    const state = this.wispStateFor(wisp.trail);
+    const curve = this.wispCurve(wisp, state);
+    this.lastRibbonCurves.push(curve);
+    const seed = wispSeed(index);
+    const colors = this.wispColorsFor(this.wispTrailColorFor(wisp.speedMultiplier), level);
+    const style = wispBodyStyle(level);
+    const ctx = this.ctx;
+
+    ctx.save();
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    // Opaque color strings through ctx.globalAlpha, never a new rgba()
+    // string per frame (docs/plan.md §13.3 P3).
+    // The glow, the core's blur and the core all stroke the same path, traced once.
+    this.traceCells(curve);
+    ctx.globalAlpha = style.glowAlpha;
+    ctx.strokeStyle = colors.glow;
+    ctx.lineWidth = style.glowWidth * S;
+    ctx.stroke();
+
+    // The core's blur without shadowBlur: three wider, fainter strokes under
+    // the core, their spread following the level's blur (style.coreBlur).
+    ctx.strokeStyle = colors.coreBlur;
+    this.strokeCoreHalo(style.coreBlur, WISP_CORE_HALO_SCALE_3, WISP_CORE_HALO_ALPHA_3);
+    this.strokeCoreHalo(style.coreBlur, WISP_CORE_HALO_SCALE_2, WISP_CORE_HALO_ALPHA_2);
+    this.strokeCoreHalo(style.coreBlur, WISP_CORE_HALO_SCALE_1, WISP_CORE_HALO_ALPHA_1);
+
+    ctx.globalAlpha = WISP_CORE_ALPHA;
+    ctx.strokeStyle = colors.core;
+    ctx.lineWidth = WISP_CORE_WIDTH_CELLS * S;
+    ctx.stroke();
+
+    const points = resampleCurve(curve, WISP_BOLT_STEP_CELLS, state.points);
+    const bolt = wispBolt(points, WISP_BOLT_AMPLITUDE_CELLS, this.frameCount, seed, this.reducedMotion, state.bolt);
+    ctx.lineJoin = 'miter';
+    ctx.globalAlpha = WISP_BOLT_ALPHA;
+    ctx.strokeStyle = COLOR_WISP_BOLT;
+    ctx.lineWidth = WISP_BOLT_WIDTH_CELLS * S;
+    this.strokeCells(bolt);
+
+    const hx = (curve[0] + 0.5) * S;
+    const hy = (curve[1] + 0.5) * S;
+    const tip = wispTip(this.frameCount, seed, level !== 0, this.reducedMotion);
+    if (tip.ring) {
+      ctx.globalAlpha = tip.ring.alpha;
+      ctx.strokeStyle = colors.ring;
+      ctx.lineWidth = WISP_RING_WIDTH_CELLS * S;
+      ctx.beginPath();
+      ctx.arc(hx, hy, tip.ring.radius * S, 0, Math.PI * 2);
+      ctx.stroke();
     }
-    this.ctx.restore();
+    // The dot's blur without shadowBlur: three larger, fainter circles under
+    // the dot, their spread following this frame's blur (tip.dotBlur).
+    ctx.fillStyle = colors.tipBlur;
+    this.fillTipHalo(hx, hy, tip.dotRadius, tip.dotBlur, WISP_TIP_HALO_SCALE_3, WISP_TIP_HALO_ALPHA_3);
+    this.fillTipHalo(hx, hy, tip.dotRadius, tip.dotBlur, WISP_TIP_HALO_SCALE_2, WISP_TIP_HALO_ALPHA_2);
+    this.fillTipHalo(hx, hy, tip.dotRadius, tip.dotBlur, WISP_TIP_HALO_SCALE_1, WISP_TIP_HALO_ALPHA_1);
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = COLOR_WISP_TIP;
+    ctx.beginPath();
+    ctx.arc(hx, hy, tip.dotRadius * S, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
 
-    // Head enlarged to a halo + bright core (docs/plan.md §6 M9 / §12.3),
-    // centered on the head's grid cell so the visible footprint grows
-    // without moving the collision-relevant position. Its color follows the
-    // stage's surge level (wispHeadColor()), not the speed.
-    const head = trail[0];
-    const cx = (head.x + 0.5) * RENDER_SCALE;
-    const cy = (head.y + 0.5) * RENDER_SCALE;
-    const headColor = wispHeadColor(surgeLevel);
-    this.ctx.save();
-    this.ctx.shadowColor = headColor;
-    this.ctx.shadowBlur = GLOW_BLUR_ENTITY;
-    this.ctx.fillStyle = headColor;
-    this.ctx.globalAlpha = WISP_HEAD_HALO_ALPHA;
+  // Strokes the current path (the ribbon's curve) as one layer of the core's
+  // blur: the core's width plus `blur` (cells) times `scale`, at `alpha`.
+  private strokeCoreHalo(blur: number, scale: number, alpha: number): void {
+    this.ctx.globalAlpha = alpha;
+    this.ctx.lineWidth = (WISP_CORE_WIDTH_CELLS + blur * scale) * RENDER_SCALE;
+    this.ctx.stroke();
+  }
+
+  // Fills one layer of the head dot's blur at (x, y) (px): a circle of the
+  // dot's `radius` plus `blur` (both cells) times `scale`, at `alpha`.
+  private fillTipHalo(x: number, y: number, radius: number, blur: number, scale: number, alpha: number): void {
+    this.ctx.globalAlpha = alpha;
     this.ctx.beginPath();
-    this.ctx.arc(cx, cy, WISP_HEAD_HALO_RADIUS_CELLS * RENDER_SCALE, 0, Math.PI * 2);
+    this.ctx.arc(x, y, (radius + blur * scale) * RENDER_SCALE, 0, Math.PI * 2);
     this.ctx.fill();
-    this.ctx.globalAlpha = 1;
-    this.ctx.fillStyle = headColor;
+  }
+
+  // The renderer's own state for the Wisp whose trail array is `trail`.
+  private wispStateFor(trail: object): WispDrawState {
+    let state = this.wispStates.get(trail);
+    if (state === undefined) {
+      state = { tail: null, frame: -1, curve: [], points: [], bolt: [] };
+      this.wispStates.set(trail, state);
+    }
+    return state;
+  }
+
+  // The ribbon's curve (cells) for this frame: along the recorded path with
+  // the tail eased (once a frame) toward the trail's length, or through the
+  // trail's cell centers when no path is given.
+  private wispCurve(wisp: WispDraw, state: WispDrawState): number[] {
+    const path = wisp.path;
+    if (!path || path.length === 0) return wispTrailCurve(wisp.trail, state.curve);
+    if (state.frame !== this.frameCount) {
+      const target = wispPathLength(path, wisp.pathOnTrailCount ?? path.length);
+      state.tail = wispTailLength(state.tail, target, wispPathLength(path));
+      state.frame = this.frameCount;
+    }
+    return wispRibbonCurve(path, state.tail ?? 0, state.curve);
+  }
+
+  // Strokes a flat curve in cells, each point at its cell-center position on
+  // the canvas ((x + 0.5) * RENDER_SCALE, as drawField() places a cell).
+  private strokeCells(pts: readonly number[]): void {
+    this.traceCells(pts);
+    this.ctx.stroke();
+  }
+
+  // Starts a new path along a flat curve in cells (as strokeCells() places
+  // each point), for one or more strokes.
+  private traceCells(pts: readonly number[]): void {
+    const S = RENDER_SCALE;
     this.ctx.beginPath();
-    this.ctx.arc(cx, cy, WISP_HEAD_CORE_RADIUS_CELLS * RENDER_SCALE, 0, Math.PI * 2);
-    this.ctx.fill();
-    this.ctx.restore();
+    this.ctx.moveTo((pts[0] + 0.5) * S, (pts[1] + 0.5) * S);
+    for (let i = 2; i < pts.length; i += 2) this.ctx.lineTo((pts[i] + 0.5) * S, (pts[i + 1] + 0.5) * S);
   }
 
   // Draws each Ember (border-patrol enemy) as a ~2x2-cell "ember" — a bright
